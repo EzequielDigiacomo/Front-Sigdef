@@ -5,6 +5,7 @@ import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import FormField from '../../../components/forms/FormField';
 import { Plus, Edit, Trash2, Search, ClipboardList } from 'lucide-react';
+import notify from '../../../services/notify';
 import '../Atletas/Atletas.css';
 
 const InscripcionesList = () => {
@@ -35,7 +36,7 @@ const InscripcionesList = () => {
                 loadInscripciones();
             } catch (error) {
                 console.error('Error eliminando inscripción:', error);
-                alert('Error al eliminar la inscripción');
+                notify.error('Error al eliminar la inscripción');
             }
         }
     };

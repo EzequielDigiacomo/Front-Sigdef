@@ -17,6 +17,7 @@ import {
     mapAuthUserToDelegado,
 } from '../../../utils/delegadoHelpers';
 
+import notify from '../../../services/notify';
 const DelegadosList = () => {
     const { isNative, isMobile } = useDevice();
     const isMobileView = isMobile || isNative;
@@ -67,7 +68,7 @@ const DelegadosList = () => {
                 loadDelegados();
             } catch (error) {
                 console.error('Error eliminando delegado:', error);
-                alert('Error al eliminar el delegado');
+                notify.error('Error al eliminar el delegado');
             }
         }
     };

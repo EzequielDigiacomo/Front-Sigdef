@@ -1,4 +1,5 @@
 import { api } from './api';
+import { getAuthToken } from './authSession';
 
 const TraspasoService = {
     getPeriodos: async () => api.get('/Traspaso/periodos'),
@@ -45,17 +46,14 @@ const TraspasoService = {
         if (estado) params.set('estado', estado);
 
         const base = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
-        let token = null;
-        try {
-            const raw = localStorage.getItem('user');
-            if (raw) token = JSON.parse(raw)?.token ?? JSON.parse(raw)?.Token;
-        } catch { /* ignore */ }
+        const token = getAuthToken();
 
         const response = await fetch(`${base}/Traspaso/export/csv?${params}`, {
             headers: {
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
                 'X-Client-App': 'sigdef',
             },
+            credentials: 'include',
         });
 
         if (!response.ok) {

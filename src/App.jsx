@@ -71,6 +71,7 @@ import TraspasosEntrantes from './pages/ClubAdmin/Traspasos/TraspasosEntrantes';
 import TraspasosSalientes from './pages/ClubAdmin/Traspasos/TraspasosSalientes';
 
 import { ThemeProvider } from './context/ThemeContext';
+import NotifyHost from './components/common/NotifyHost';
 import { warmupApi } from './services/api';
 
 const RedirectEntrenadorEdit = () => {
@@ -352,6 +353,7 @@ function App() {
           </Routes>
         </Router>
       </AuthProvider>
+      <NotifyHost />
     </ThemeProvider>
   );
 }

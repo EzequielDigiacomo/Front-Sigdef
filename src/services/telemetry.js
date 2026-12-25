@@ -1,18 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
+import { getAuthToken } from './authSession';
 
-const getAuthToken = () => {
-    try {
-        const raw = localStorage.getItem('user');
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.token) return parsed.token;
-            if (parsed?.Token) return parsed.Token;
-        }
-    } catch {
-        /* ignore */
-    }
-    return localStorage.getItem('token') || null;
-};
+const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
 
 const TelemetryService = {
     init: () => {

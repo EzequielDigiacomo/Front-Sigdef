@@ -9,6 +9,7 @@ import { ArrowLeft, Calendar, Users, Trash2, Edit, MapPin, DollarSign, Info, Rou
 import { getCategoriaEdadLabel, getDistanciaShortLabel, getSexoLabel, getCategoriaLabel } from '../../../utils/enums';
 import { getClubId } from '../../../utils/apiHelpers';
 
+import notify from '../../../services/notify';
 const ClubEventoDetalle = () => {
     const { id } = useParams();
     const navigate = useNavigate();
@@ -68,11 +69,11 @@ const ClubEventoDetalle = () => {
             if (response.paymentUrl) {
                 window.location.href = response.paymentUrl;
             } else {
-                alert('Error generando link de pago');
+                notify.error('Error generando link de pago');
             }
         } catch (error) {
             console.error('Error al iniciar pago:', error);
-            alert('Error al iniciar pago');
+            notify.error('Error al iniciar pago');
         } finally {
             setIsProcessingPayment(false);
         }
@@ -128,7 +129,7 @@ const ClubEventoDetalle = () => {
             setInscripciones(inscripcionesConDetalles);
         } catch (error) {
             console.error('Error cargando detalle del evento:', error);
-            alert('Error al cargar el detalle del evento');
+            notify.error('Error al cargar el detalle del evento');
         } finally {
             setLoading(false);
         }
@@ -158,7 +159,7 @@ const ClubEventoDetalle = () => {
             setSelectedInscripcionId(null);
         } catch (error) {
             console.error('Error al eliminar inscripción:', error);
-            alert('Error al eliminar la inscripción. Intente nuevamente.');
+            notify.error('Error al eliminar la inscripción. Intente nuevamente.');
             setShowDeleteModal(false);
         }
     };

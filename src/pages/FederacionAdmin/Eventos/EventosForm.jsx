@@ -4,6 +4,7 @@ import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import { ArrowLeft, Save, Plus, Trash2 } from 'lucide-react';
+import notify from '../../../services/notify';
 import '../Atletas/Atletas.css';
 
 const EventosForm = () => {
@@ -160,7 +161,7 @@ const EventosForm = () => {
 
     const handleAddDistancia = () => {
         if (newDistancia.categoria === '' || newDistancia.sexo === '' || newDistancia.tipoBote === '') {
-            alert('Por favor complete todos los campos de la distancia');
+            notify.warning('Por favor complete todos los campos de la distancia');
             return;
         }
         setFormData(prev => ({
@@ -220,7 +221,7 @@ const EventosForm = () => {
             }
         } catch (error) {
             console.error('Error guardando evento:', error);
-            alert('Error al guardar el evento. Verifique los datos.');
+            notify.error('Error al guardar el evento. Verifique los datos.');
         } finally {
             setLoading(false);
         }

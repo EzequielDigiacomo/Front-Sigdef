@@ -8,6 +8,7 @@ import SearchInput from '../../components/common/SearchInput';
 import { Plus, Edit, Trash2, Globe, Mail, Phone, ShieldCheck, ShieldAlert, Award, LogIn, Settings, X, XCircle, Check, Calendar, Users } from 'lucide-react';
 import Modal from '../../components/common/Modal';
 
+import notify from '../../services/notify';
 const FederacionesManagement = ({ planesOnly = false }) => {
     const navigate = useNavigate();
     const [federaciones, setFederaciones] = useState([]);
@@ -144,10 +145,10 @@ const FederacionesManagement = ({ planesOnly = false }) => {
             };
             await api.put(`/Federaciones/${fed.idFederacion}`, updatePayload);
             await loadFederaciones();
-            alert(`Plan renovado. Nuevo vencimiento: ${formatDate(newVencimiento)}`);
+            notify.success(`Plan renovado. Nuevo vencimiento: ${formatDate(newVencimiento)}`);
         } catch (err) {
             console.error('Error al renovar plan:', err);
-            alert(err?.message || 'No se pudo renovar el plan.');
+            notify.error(err?.message || 'No se pudo renovar el plan.');
         } finally {
             setUpdatingSaaS(false);
         }
@@ -201,7 +202,7 @@ const FederacionesManagement = ({ planesOnly = false }) => {
             await loadFederaciones();
         } catch (err) {
             console.error("Error al cambiar estado activo:", err);
-            alert("Error al cambiar el estado de acceso de la federación.");
+            notify.error("Error al cambiar el estado de acceso de la federación.");
         } finally {
             setUpdatingSaaS(false);
         }
@@ -214,7 +215,7 @@ const FederacionesManagement = ({ planesOnly = false }) => {
             await loadFederaciones();
         } catch (err) {
             console.error("Error asignando plan:", err);
-            alert("Error al cambiar el plan de la federación.");
+            notify.error("Error al cambiar el plan de la federación.");
         } finally {
             setUpdatingSaaS(false);
         }
@@ -277,7 +278,7 @@ const FederacionesManagement = ({ planesOnly = false }) => {
             await loadFederaciones();
         } catch (err) {
             console.error("Error updating SaaS field:", err);
-            alert("No se pudo actualizar la configuración. Intente nuevamente.");
+            notify.error("No se pudo actualizar la configuración. Intente nuevamente.");
         } finally {
             setUpdatingSaaS(false);
         }
@@ -299,7 +300,7 @@ const FederacionesManagement = ({ planesOnly = false }) => {
             loadFederaciones();
         } catch (error) {
             console.error('Error eliminando federación:', error);
-            alert('No se pudo eliminar la federación. Asegúrese de que no tenga clubes o atletas vinculados.');
+            notify.error('No se pudo eliminar la federación. Asegúrese de que no tenga clubes o atletas vinculados.');
         }
     };
 

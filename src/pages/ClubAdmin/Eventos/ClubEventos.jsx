@@ -6,6 +6,7 @@ import { Calendar, Plus, MapPin, Users, Edit, Trash2, UserPlus } from 'lucide-re
 import Button from '../../../components/common/Button';
 import DataTable from '../../../components/common/DataTable';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
+import notify from '../../../services/notify';
 import './ClubEventos.css';
 
 const ClubEventos = () => {
@@ -69,7 +70,6 @@ const ClubEventos = () => {
 
                         if (!hasClubId) {
                             console.error('SERVER ISSUE: Los eventos no tienen propiedad IdClub. No se puede filtrar.');
-                            alert(`ERROR DE BACKEND: El endpoint /Evento devuelve eventos sin la propiedad 'IdClub'.\n\nKeys recibidas: ${Object.keys(first).join(', ')}\n\nPor favor verifica tu API o crea el endpoint /Evento/club/{id}.`);
                         }
                     }
 
@@ -128,7 +128,7 @@ const ClubEventos = () => {
                 setEventos(eventos.filter(e => e.idEvento !== id));
             } catch (error) {
                 console.error('Error al eliminar evento:', error);
-                alert('Error al eliminar el evento. Por favor, intenta nuevamente.');
+                notify.error('Error al eliminar el evento. Por favor, intenta nuevamente.');
             }
         }
     };

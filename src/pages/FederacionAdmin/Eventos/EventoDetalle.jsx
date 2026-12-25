@@ -5,6 +5,7 @@ import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import { ArrowLeft, Calendar, Users, Shield, Trash2, Edit, MapPin, DollarSign, Info } from 'lucide-react';
 import { getCategoriaLabel } from '../../../utils/enums';
+import notify from '../../../services/notify';
 import './EventoDetalle.css';
 
 const EventoDetalle = () => {
@@ -97,7 +98,7 @@ const EventoDetalle = () => {
             setInscripciones(inscripcionesConDetalles);
         } catch (error) {
             console.error('Error cargando detalle del evento:', error);
-            alert('Error al cargar el detalle del evento');
+            notify.error('Error al cargar el detalle del evento');
         } finally {
             setLoading(false);
         }
@@ -110,7 +111,7 @@ const EventoDetalle = () => {
                 navigate('/dashboard/eventos');
             } catch (error) {
                 console.error('Error eliminando evento:', error);
-                alert('Error al eliminar el evento');
+                notify.error('Error al eliminar el evento');
             }
         }
     };

@@ -3,6 +3,7 @@ import { toFriendlyErrorMessage } from '../utils/friendlyError';
 import { normalizeAspNetFieldErrors } from '../utils/formFieldErrors';
 import { isAuditEndpoint, trackApiError } from './auditClient';
 import { getClubId, normalizeClubIdFields } from '../utils/apiHelpers';
+import { clearSession, getAuthToken, hasStoredSession } from './authSession';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
 const CLIENT_APP = 'sigdef';
@@ -30,20 +31,6 @@ const firstFieldErrorMessage = (fieldErrors) => {
     if (!fieldErrors || typeof fieldErrors !== 'object') return '';
     const values = Object.values(fieldErrors).filter(Boolean);
     return values.length ? String(values[0]) : '';
-};
-
-const getAuthToken = () => {
-    try {
-        const raw = localStorage.getItem('user');
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.token) return parsed.token;
-            if (parsed?.Token) return parsed.Token;
-        }
-    } catch {
-        /* ignorar */
-    }
-    return localStorage.getItem('token') || null;
 };
 
 const throwFriendly = (raw, status, fallback, meta = {}) => {
@@ -74,12 +61,11 @@ const handleResponse = async (response, options = {}) => {
             /* ignorar parse */
         }
 
-        const hadSession = !!getAuthToken();
+        const hadSession = hasStoredSession();
         const isLoginRequest = response.url?.includes('/auth/login');
 
         if (hadSession && !isLoginRequest) {
-            localStorage.removeItem('user');
-            localStorage.removeItem('token');
+            clearSession();
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';
             }

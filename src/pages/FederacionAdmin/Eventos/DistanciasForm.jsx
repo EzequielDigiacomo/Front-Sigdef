@@ -6,6 +6,7 @@ import Button from '../../../components/common/Button';
 import { ArrowLeft, Save } from 'lucide-react';
 import FormSelect from '../../../components/forms/FormSelect';
 
+import notify from '../../../services/notify';
 const DistanciasForm = () => {
     const { eventoId, id } = useParams();
     const navigate = useNavigate();
@@ -96,7 +97,7 @@ const DistanciasForm = () => {
             navigate(`/dashboard/eventos/${eventoId}/distancias`);
         } catch (error) {
             console.error('Error guardando distancia:', error);
-            alert('Error al guardar la distancia');
+            notify.error('Error al guardar la distancia');
         } finally {
             setLoading(false);
         }

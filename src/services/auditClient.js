@@ -1,3 +1,5 @@
+import { getAuthToken, getStoredUser } from './authSession';
+
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
 
 const AUDIT_ENDPOINTS = [
@@ -15,29 +17,9 @@ let lastSentClickAt = 0;
 const IMPORTANT_CLICK_RE =
     /(guardar|enviar|cargar|subir|crear|nuevo|eliminar|borrar|confirmar|aceptar|rechazar|aprobar|suspender|activar|buscar|filtrar|export|import|registrar|actualizar|editar|save|submit|upload|delete|create)/i;
 
-const getAuthToken = () => {
-    try {
-        const raw = localStorage.getItem('user');
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.token) return parsed.token;
-            if (parsed?.Token) return parsed.Token;
-        }
-    } catch {
-        /* ignore */
-    }
-    return localStorage.getItem('token') || null;
-};
-
 const getCurrentUserLabel = () => {
-    try {
-        const raw = localStorage.getItem('user');
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed?.username || parsed?.Username || parsed?.nombreUsuario || null;
-    } catch {
-        return null;
-    }
+    const parsed = getStoredUser();
+    return parsed?.username || parsed?.Username || parsed?.nombreUsuario || null;
 };
 
 export const isAuditEndpoint = (endpoint = '') => {

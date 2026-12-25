@@ -7,6 +7,7 @@ import FormField from '../../../components/forms/FormField';
 import Modal from '../../../components/common/Modal'; // Importar Modal
 import { Plus, Edit, Trash2, Search, AlertTriangle, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useSort } from '../../../hooks/useSort';
+import notify from '../../../services/notify';
 import '../Atletas/Atletas.css';
 import './Evento.css';
 
@@ -112,7 +113,7 @@ const EventosList = () => {
 
             } catch (cleanupError) {
                 console.error('Error fatal al limpiar y eliminar evento:', cleanupError);
-                alert('No se pudo eliminar el evento ni sus dependencias. Contacte a soporte.');
+                notify.error('No se pudo eliminar el evento ni sus dependencias. Contacte a soporte.');
             }
         } finally {
             setDeleting(false);

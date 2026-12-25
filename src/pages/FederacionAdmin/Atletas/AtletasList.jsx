@@ -22,6 +22,7 @@ import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
 import PageHeader from '../../../components/common/PageHeader';
 
+import notify from '../../../services/notify';
 const shortFichaje = (v) => ({ 0: 'Pend. rev.', 1: 'Observado', 2: 'Aprobado', 3: 'Rechazado', 4: 'Baja' }[Number(v)] ?? '—');
 const shortApto = (v) => ({
     Vigente: 'Apto OK',
@@ -175,7 +176,7 @@ const AtletasList = () => {
 
     const handleBulkUpdate = async () => {
         if (!selectedClubForBulk) {
-            alert('Por favor selecciona un club.');
+            notify.warning('Por favor selecciona un club.');
             return;
         }
 

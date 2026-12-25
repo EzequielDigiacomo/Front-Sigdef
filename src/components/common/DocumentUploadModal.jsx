@@ -8,6 +8,7 @@ import { trackClientAction } from '../../services/auditClient';
 import { TIPO_DOCUMENTO_MAP } from '../../utils/enums';
 import { useAuth } from '../../context/AuthContext';
 import { extractPlanFromUser } from '../../utils/planHelpers';
+import notify from '../../services/notify';
 import './DocumentUploadModal.css';
 
 const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName }) => {
@@ -38,7 +39,7 @@ const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName 
             ? ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'application/pdf']
             : ['application/pdf'];
         if (!allowedTypes.includes(file.type)) {
-            alert(imagesAllowed
+            notify.warning(imagesAllowed
                 ? 'Solo se permiten imágenes (JPG, PNG, GIF) o PDF.'
                 : 'Tu plan solo permite PDF. Las imágenes requieren Ecosistema.');
             return;
@@ -46,7 +47,7 @@ const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName 
 
         // Validar tamaño (5MB)
         if (file.size > 5 * 1024 * 1024) {
-            alert('El archivo es demasiado grande (Máx 5MB).');
+            notify.warning('El archivo es demasiado grande (Máx 5MB).');
             return;
         }
 

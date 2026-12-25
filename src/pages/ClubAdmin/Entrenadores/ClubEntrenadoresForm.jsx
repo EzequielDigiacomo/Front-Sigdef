@@ -19,6 +19,7 @@ import AtletaPendingPhotos, {
 } from '../../../components/forms/AtletaPendingPhotos';
 import { toUserFacingErrorMessage } from '../../../utils/friendlyError';
 import { getClubId } from '../../../utils/apiHelpers';
+import notify from '../../../services/notify';
 import '../../../styles/CompactForm.css';
 
 const FIELD_LABELS = {
@@ -165,7 +166,7 @@ const ClubEntrenadoresForm = () => {
         const targetClubId = location.state?.clubId || getClubId(user);
         // Verify we have a club ID if creating new
         if (!id && !targetClubId) {
-            alert('Error: No se ha especificado un Club para este entrenador.');
+            notify.error('Error: No se ha especificado un Club para este entrenador.');
             setLoading(false);
             return;
         }

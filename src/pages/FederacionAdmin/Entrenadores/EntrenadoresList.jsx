@@ -20,6 +20,7 @@ import MobileCard from '../../../components/common/MobileCard';
 import PageHeader from '../../../components/common/PageHeader';
 import EntrenadorDetailModal from './components/EntrenadorDetailModal';
 
+import notify from '../../../services/notify';
 const hasClub = (item) => {
     const clubId = getClubId(item);
     return clubId != null;
@@ -190,7 +191,7 @@ const EntrenadoresList = () => {
                     setEntrenadores((list) => list.filter((e) => String(e.idPersona) !== String(id)));
                 } catch (err) {
                     console.error(err);
-                    alert(err.message || 'No se pudo dar de baja el entrenador.');
+                    notify.error(err.message || 'No se pudo dar de baja el entrenador.');
                 }
             },
         });

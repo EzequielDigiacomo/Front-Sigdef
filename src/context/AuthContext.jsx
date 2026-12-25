@@ -3,6 +3,13 @@ import { api } from '../services/api';
 import { jwtDecode } from 'jwt-decode';
 import { normalizePlan, canAccessSigdef } from '../utils/planHelpers';
 import { getClubId, normalizeClubIdFields } from '../utils/apiHelpers';
+import {
+    clearSession,
+    getStoredUser,
+    isCookieOnlySession,
+    saveSessionUser,
+    toSessionUser,
+} from '../services/authSession';
 
 const AuthContext = createContext();
 
@@ -63,31 +70,36 @@ export const AuthProvider = ({ children }) => {
 
     useEffect(() => {
         const restoreSession = async () => {
-            const storedUser = localStorage.getItem('user');
+            const parsedUser = getStoredUser();
 
-            if (!storedUser) {
+            if (!parsedUser) {
                 setLoading(false);
                 return;
             }
 
             try {
-                const parsedUser = JSON.parse(storedUser);
+                const cookieOnly = isCookieOnlySession();
 
-                if (!parsedUser.token || !isTokenValid(parsedUser.token)) {
-                    localStorage.removeItem('user');
+                if (!cookieOnly && (!parsedUser.token || !isTokenValid(parsedUser.token))) {
+                    clearSession();
                     setLoading(false);
                     return;
                 }
 
-                const decoded = decodeTokenSafe(parsedUser.token);
+                const decoded = cookieOnly ? null : decodeTokenSafe(parsedUser.token);
                 let plan = normalizePlan(parsedUser.plan || parsedUser.Plan);
                 let me = null;
 
                 try {
                     me = await api.get('/auth/me');
                     plan = normalizePlan(me?.plan || me?.Plan) || plan;
-                } catch {
-                    /* usar plan de localStorage si /me falla */
+                } catch (meError) {
+                    if (meError?.status === 401 || meError?.status === 403) {
+                        clearSession();
+                        setLoading(false);
+                        return;
+                    }
+                    /* Solo usar cache local si /me falla por red/timeout (ej. API despertando) */
                 }
 
                 const idClub = resolveClubId({ ...parsedUser, ...(me || {}) }, decoded);
@@ -107,16 +119,16 @@ export const AuthProvider = ({ children }) => {
                 delete restoredUser.ClubId;
 
                 if (restoredUser.role !== 'SUPERADMIN' && plan && !canAccessSigdef(plan)) {
-                    localStorage.removeItem('user');
+                    clearSession();
                     setLoading(false);
                     return;
                 }
 
-                setUser(restoredUser);
-                localStorage.setItem('user', JSON.stringify(restoredUser));
+                setUser(toSessionUser(restoredUser));
+                saveSessionUser(restoredUser);
             } catch (error) {
                 console.error('Error al restaurar sesión:', error);
-                localStorage.removeItem('user');
+                clearSession();
             }
 
             setLoading(false);
@@ -202,8 +214,8 @@ export const AuthProvider = ({ children }) => {
                 plan,
             };
 
-            setUser(loggedUser);
-            localStorage.setItem('user', JSON.stringify(loggedUser));
+            setUser(toSessionUser(loggedUser));
+            saveSessionUser(loggedUser);
 
             return true;
         } catch (error) {
@@ -215,8 +227,8 @@ export const AuthProvider = ({ children }) => {
     const logout = () => {
         console.log('Cerrando sesión...');
         setUser(null);
-        localStorage.removeItem('user');
-        localStorage.removeItem('token');
+        clearSession();
+        api.post('/auth/logout', {}, { silentErrors: true, skipAudit: true }).catch(() => {});
     };
 
     const value = {

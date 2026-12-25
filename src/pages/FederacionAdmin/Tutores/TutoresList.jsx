@@ -18,6 +18,7 @@ import '../Atletas/Atletas.css';
 import './TutoresList.css';
 import { PARENTESCO_MAP } from '../../../utils/enums';
 
+import notify from '../../../services/notify';
 const TutoresList = () => {
     const { isNative, isMobile } = useDevice();
     const isMobileView = isMobile || isNative;
@@ -147,7 +148,7 @@ const TutoresList = () => {
             setShowSuccessModal(true);
         } catch (err) {
             console.error(err);
-            alert('Error al agregar tutor: ' + (err.response?.data?.message || err.message));
+            notify.error('Error al agregar tutor: ' + (err.response?.data?.message || err.message));
         }
     };
 
@@ -193,7 +194,7 @@ const TutoresList = () => {
             console.error('Error eliminando tutor:', error);
             setTutores(prevTutores);
             setAtletaTutorRelaciones(prevRelaciones);
-            alert('Error al eliminar tutor.');
+            notify.error('Error al eliminar tutor.');
         }
     };
 

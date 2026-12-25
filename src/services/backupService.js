@@ -1,18 +1,5 @@
 import { api, getApiBaseUrl } from './api';
-
-const getToken = () => {
-    try {
-        const raw = localStorage.getItem('user');
-        if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed?.token) return parsed.token;
-            if (parsed?.Token) return parsed.Token;
-        }
-    } catch {
-        /* ignore */
-    }
-    return localStorage.getItem('token') || null;
-};
+import { getAuthToken as getToken } from './authSession';
 
 const parseFilename = (disposition, fallback) => {
     let filename = fallback;

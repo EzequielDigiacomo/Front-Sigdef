@@ -9,6 +9,7 @@ import { Save, ArrowLeft, ShieldAlert } from 'lucide-react';
 import useFormFieldErrors from '../../hooks/useFormFieldErrors';
 import FieldError from '../../components/forms/FieldError';
 import FormErrorsBanner from '../../components/forms/FormErrorsBanner';
+import notify from '../../services/notify';
 import '../../styles/CompactForm.css';
 
 const FIELD_LABELS = {
@@ -187,7 +188,7 @@ const FederacionesForm = () => {
             console.error("Error guardando federación y usuario:", error);
             const mapped = applyApiError(error, API_FIELD_MAP);
             if (!Object.keys(mapped).length) {
-                alert(error.message || "Ocurrió un error al guardar la federación y su usuario. Intente nuevamente.");
+                notify.error(error.message || "Ocurrió un error al guardar la federación y su usuario. Intente nuevamente.");
             }
         } finally {
             setSubmitting(false);

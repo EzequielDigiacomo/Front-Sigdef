@@ -8,6 +8,7 @@ import { ArrowLeft, Save, UserPlus } from 'lucide-react';
 import '../Atletas/Atletas.css';
 import { getCategoriaEdadLabel, getDistanciaShortLabel, getSexoLabel } from '../../../utils/enums';
 
+import notify from '../../../services/notify';
 const InscripcionesForm = () => {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -135,9 +136,9 @@ const InscripcionesForm = () => {
         const finEvento = new Date(evento.fechaFin);
 
         if (finEvento < now) {
-            alert('Advertencia: Este evento ya ha finalizado. Es probable que no se permitan nuevas inscripciones.');
+            notify.warning('Advertencia: Este evento ya ha finalizado. Es probable que no se permitan nuevas inscripciones.');
         } else if (finInsc && finInsc < now) {
-            alert('Advertencia: El periodo de inscripción para este evento ha finalizado.');
+            notify.warning('Advertencia: El periodo de inscripción para este evento ha finalizado.');
         }
     };
 
@@ -181,18 +182,18 @@ const InscripcionesForm = () => {
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (!formData.idEvento) {
-            alert('Debe seleccionar un evento');
+            notify.warning('Debe seleccionar un evento');
             return;
         }
         if (atletasSeleccionados.length === 0) {
-            alert('Debe seleccionar al menos un atleta');
+            notify.warning('Debe seleccionar al menos un atleta');
             return;
         }
 
         // Validate that all athletes have a config selected
         const unconfigured = atletasSeleccionados.find(a => !a.selectedConfigStr);
         if (unconfigured) {
-            alert(`Por favor seleccione una categoría/distancia para el atleta ${unconfigured.nombrePersona}`);
+            notify.warning(`Por favor seleccione una categoría/distancia para el atleta ${unconfigured.nombrePersona}`);
             return;
         }
 
@@ -215,7 +216,7 @@ const InscripcionesForm = () => {
                 });
             });
             await Promise.all(promesas);
-            alert(`${atletasSeleccionados.length} atleta(s) inscrito(s) exitosamente`);
+            notify.success(`${atletasSeleccionados.length} atleta(s) inscrito(s) exitosamente`);
 
             if (isClubContext) {
                 navigate('/club/eventos-disponibles');
@@ -225,7 +226,7 @@ const InscripcionesForm = () => {
         } catch (error) {
             console.error('Error guardando inscripciones:', error);
             const errorMessage = error.message || 'Error al guardar las inscripciones. Algunos atletas pueden ya estar inscritos.';
-            alert(`Error: ${errorMessage}`);
+            notify.error(errorMessage);
         } finally {
             setLoading(false);
         }

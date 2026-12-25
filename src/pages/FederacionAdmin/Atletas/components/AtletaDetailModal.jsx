@@ -11,6 +11,7 @@ import { CATEGORIA_MAP, getCategoriaLabel, getEstadoPagoColor, getEstadoFichajeL
 import AssignTutorModal from './AssignTutorModal';
 import { buildAtletaUpdatePayload, getParticipanteId } from '../../../../utils/atletaUtils';
 import FichajeService from '../../../../services/fichajeService';
+import notify from '../../../../services/notify';
 import './AtletaDetailModal.css';
 
 const selectBadgeStyle = {
@@ -290,7 +291,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
 
     const submitFichajeMotivo = async () => {
         if (!participanteId || !fichajeMotivoModal || !motivoFichaje.trim()) {
-            alert('Indicá un motivo.');
+            notify.warning('Indicá un motivo.');
             return;
         }
         setFichajeLoading(true);
@@ -306,7 +307,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
             setMotivoFichaje('');
             if (onRefresh) onRefresh();
         } catch (error) {
-            alert(error.message || 'No se pudo completar la acción.');
+            notify.error(error.message || 'No se pudo completar la acción.');
         } finally {
             setFichajeLoading(false);
         }

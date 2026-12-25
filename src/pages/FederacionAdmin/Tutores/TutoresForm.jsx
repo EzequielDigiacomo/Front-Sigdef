@@ -12,6 +12,7 @@ import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
 import { toUserFacingErrorMessage } from '../../../utils/friendlyError';
+import notify from '../../../services/notify';
 import '../../../styles/CompactForm.css';
 
 const FIELD_LABELS = {
@@ -326,7 +327,7 @@ const TutoresForm = () => {
             });
         } catch (error) {
             console.error('Error cargando tutor:', error);
-            alert('No se pudieron cargar los datos del tutor.');
+            notify.error('No se pudieron cargar los datos del tutor.');
         }
     };
 
@@ -418,7 +419,7 @@ const TutoresForm = () => {
                     });
                 } catch (linkError) {
                     console.error('Error vinculando atleta:', linkError);
-                    alert(
+                    notify.warning(
                         'Tutor guardado, pero no se pudo vincular al atleta. Podés enlazarlo después desde la lista.'
                     );
                 }
@@ -435,7 +436,7 @@ const TutoresForm = () => {
                 participanteId: 'documento',
             });
             if (!Object.keys(mapped).length) {
-                alert(toUserFacingErrorMessage(error, {
+                notify.error(toUserFacingErrorMessage(error, {
                     role: user?.role || (fedId ? 'SUPERADMIN' : 'FEDERACION'),
                     fallback: 'No se pudo guardar el tutor. Revisá los datos e intentá nuevamente.',
                 }));

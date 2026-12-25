@@ -4,6 +4,7 @@ import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import PageHeader from '../../../components/common/PageHeader';
 import { Shield, MapPin, Phone, Mail, CreditCard, Edit, Check, X, Building, User } from 'lucide-react';
+import notify from '../../../services/notify';
 import './FederacionDetalles.css';
 
 const display = (value, fallback = '—') => {
@@ -99,7 +100,7 @@ const FederacionDetalles = () => {
             setIsEditing(false);
         } catch (error) {
             console.error('Error guardando federación:', error);
-            alert('Ocurrió un error al intentar guardar los cambios.');
+            notify.error('Ocurrió un error al intentar guardar los cambios.');
         } finally {
             setSaving(false);
         }

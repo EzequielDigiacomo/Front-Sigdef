@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "mobile:sync": "npm run build && npx cap sync android",
-    "mobile:open": "npm run build && npx cap sync android && npx cap open android"
+    "mobile:open": "npm run build && npx cap sync android && npx cap open android",
+    "test": "vitest run"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",
@@ -34,6 +35,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
-    "vite": "^7.2.4"
+    "vite": "^7.2.4",
+    "vitest": "^3.2.7"
   }
 }

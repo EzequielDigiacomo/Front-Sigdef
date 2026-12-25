@@ -8,6 +8,7 @@ import PageHeader from '../../components/common/PageHeader';
 import { useDevice } from '../../hooks/useDevice';
 import { Search, ClipboardList, Trash2, Download, RefreshCw } from 'lucide-react';
 import { getClubId } from '../../utils/apiHelpers';
+import notify from '../../services/notify';
 import './RegistroInscripciones.css';
 
 const normalizeRegistro = (item) => ({
@@ -110,7 +111,7 @@ const RegistroInscripciones = ({ modo = 'admin' }) => {
             loadInscripciones();
         } catch (error) {
             console.error('Error eliminando inscripción:', error);
-            alert('No se pudo eliminar la inscripción');
+            notify.error('No se pudo eliminar la inscripción');
         }
     };
 

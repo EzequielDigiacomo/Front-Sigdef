@@ -1,5 +1,6 @@
 import { Mail, MessageSquare, Send } from 'lucide-react';
 
+import notify from '../../../services/notify';
 const selectArrowStyle = {
   marginBottom: 0,
   cursor: 'pointer',
@@ -71,7 +72,7 @@ export default function HomeContacto({ nivelInteres, setNivelInteres }) {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                alert('¡Mensaje enviado! Nos contactaremos pronto.');
+                notify.success('¡Mensaje enviado! Nos contactaremos pronto.');
               }}
               style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}
             >

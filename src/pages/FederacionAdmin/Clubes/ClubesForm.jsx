@@ -8,6 +8,7 @@ import { validateRequiredFields } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
+import notify from '../../../services/notify';
 import '../../../styles/CompactForm.css';
 
 const FIELD_LABELS = {
@@ -102,7 +103,7 @@ const ClubesForm = () => {
             console.error('Error guardando club:', error);
             const mapped = applyApiError(error);
             if (!Object.keys(mapped).length) {
-                alert(error.message || 'Error al guardar el club');
+                notify.error(error.message || 'Error al guardar el club');
             }
         } finally {
             setLoading(false);

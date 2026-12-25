@@ -19,6 +19,7 @@ import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatu
 import { buildAtletaUpdatePayload, getParticipanteId } from '../../../utils/atletaUtils';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
+import notify from '../../../services/notify';
 import './ClubAtletas.css';
 
 const PAGE_SIZE = 10;
@@ -226,7 +227,7 @@ const ClubAtletas = () => {
             }
         } catch (error) {
             console.error('Error assigning tutor:', error);
-            alert('Error al asignar el tutor. Verifica si ya está asignado.');
+            notify.error('Error al asignar el tutor. Verifica si ya está asignado.');
         }
     };
 
