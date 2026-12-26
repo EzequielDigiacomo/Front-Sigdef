@@ -29,21 +29,24 @@ export const buildAtletaUpdatePayload = (atleta, overrides = {}) => {
 
 const digitsOnly = (v) => String(v ?? '').replace(/\D/g, '');
 
-export const formatSecondaryRolesLabel = ({ esDelegado, esTutor, esEntrenador } = {}) =>
-    [
+export const formatSecondaryRolesLabel = (meta) => {
+    const { esDelegado, esTutor, esEntrenador } = meta || {};
+    return [
         esDelegado ? 'Delegado' : null,
         esTutor ? 'Tutor' : null,
         esEntrenador ? 'Entrenador' : null,
     ]
         .filter(Boolean)
         .join(' / ');
+};
 
 /**
  * Resuelve si el atleta también es Delegado, Tutor o Entrenador.
  * Usa los flags del DTO del backend y, si vienen en false/ausentes, aplica fallback
  * contra /Auth/usuarios (incluyendo match por DNI/username), /Tutor/{id} y /Entrenador/{id}.
  */
-export const resolveAtletaSecondaryRoles = async (apiClient, { id, documento, data } = {}) => {
+export const resolveAtletaSecondaryRoles = async (apiClient, opts) => {
+    const { id, documento, data } = opts || {};
     const estadoFichaje = Number(data?.estadoFichaje ?? data?.EstadoFichaje ?? 0);
     const dadoDeBaja = Boolean(data?.dadoDeBaja ?? data?.DadoDeBaja) || estadoFichaje === 4;
     let esDelegado = Boolean(data?.esDelegado ?? data?.EsDelegado);
