@@ -26,3 +26,78 @@ export const buildAtletaUpdatePayload = (atleta, overrides = {}) => {
         ...overrides,
     };
 };
+
+const digitsOnly = (v) => String(v ?? '').replace(/\D/g, '');
+
+export const formatSecondaryRolesLabel = ({ esDelegado, esTutor, esEntrenador } = {}) =>
+    [
+        esDelegado ? 'Delegado' : null,
+        esTutor ? 'Tutor' : null,
+        esEntrenador ? 'Entrenador' : null,
+    ]
+        .filter(Boolean)
+        .join(' / ');
+
+/**
+ * Resuelve si el atleta también es Delegado, Tutor o Entrenador.
+ * Usa los flags del DTO del backend y, si vienen en false/ausentes, aplica fallback
+ * contra /Auth/usuarios (incluyendo match por DNI/username), /Tutor/{id} y /Entrenador/{id}.
+ */
+export const resolveAtletaSecondaryRoles = async (apiClient, { id, documento, data } = {}) => {
+    const estadoFichaje = Number(data?.estadoFichaje ?? data?.EstadoFichaje ?? 0);
+    const dadoDeBaja = Boolean(data?.dadoDeBaja ?? data?.DadoDeBaja) || estadoFichaje === 4;
+    let esDelegado = Boolean(data?.esDelegado ?? data?.EsDelegado);
+    let esTutor = Boolean(data?.esTutor ?? data?.EsTutor);
+    let esEntrenador = Boolean(data?.esEntrenador ?? data?.EsEntrenador);
+
+    if (esDelegado || esTutor || esEntrenador || !apiClient) {
+        return { esDelegado, esTutor, esEntrenador, dadoDeBaja };
+    }
+
+    const numId = Number(id ?? getParticipanteId(data));
+    const docDigits = digitsOnly(
+        documento ??
+            data?.documento ??
+            data?.Documento ??
+            data?.participante?.documento ??
+            data?.Participante?.Documento ??
+            data?.participante?.dni ??
+            data?.Participante?.Dni
+    );
+
+    const [usuariosRes, tutorRes, entrenadorRes] = await Promise.all([
+        apiClient.get('/Auth/usuarios', { silentErrors: true, skipAudit: true }).catch(() => null),
+        Number.isFinite(numId) && numId > 0
+            ? apiClient.get(`/Tutor/${numId}`, { silentErrors: true, skipAudit: true }).catch(() => null)
+            : Promise.resolve(null),
+        Number.isFinite(numId) && numId > 0
+            ? apiClient.get(`/Entrenador/${numId}`, { silentErrors: true, skipAudit: true }).catch(() => null)
+            : Promise.resolve(null),
+    ]);
+
+    if (Array.isArray(usuariosRes)) {
+        esDelegado = usuariosRes.some((u) => {
+            const rol = String(u.rolFederacion ?? u.RolFederacion ?? u.rol ?? u.Rol ?? '').toLowerCase();
+            if (rol !== 'club') return false;
+            const uPid = Number(u.participanteId ?? u.ParticipanteId);
+            if (Number.isFinite(numId) && numId > 0 && Number.isFinite(uPid) && uPid === numId) {
+                return true;
+            }
+            if (docDigits.length >= 6) {
+                const uDni = digitsOnly(u.dni ?? u.Dni ?? u.documento ?? u.Documento);
+                const uUser = digitsOnly(u.username ?? u.Username);
+                if (uDni === docDigits || uUser === docDigits) return true;
+            }
+            return false;
+        });
+    }
+
+    if (tutorRes && (tutorRes.participanteId || tutorRes.ParticipanteId || tutorRes.idPersona || tutorRes.tipoTutor || tutorRes.TipoTutor)) {
+        esTutor = true;
+    }
+    if (entrenadorRes && (entrenadorRes.participanteId || entrenadorRes.ParticipanteId || entrenadorRes.idPersona)) {
+        esEntrenador = true;
+    }
+
+    return { esDelegado, esTutor, esEntrenador, dadoDeBaja };
+};

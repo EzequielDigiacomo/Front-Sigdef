@@ -9,7 +9,7 @@ import DocumentUploadModal from '../../../../components/common/DocumentUploadMod
 import DocumentViewerModal from '../../../../components/common/DocumentViewerModal';
 import { CATEGORIA_MAP, getCategoriaLabel, resolveAtletaCategoria, getEstadoPagoColor, getEstadoFichajeLabel, getEstadoFichajeColor } from '../../../../utils/enums';
 import AssignTutorModal from './AssignTutorModal';
-import { buildAtletaUpdatePayload, getParticipanteId } from '../../../../utils/atletaUtils';
+import { buildAtletaUpdatePayload, getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../../utils/atletaUtils';
 import FichajeService from '../../../../services/fichajeService';
 import notify from '../../../../services/notify';
 import './AtletaDetailModal.css';
@@ -53,6 +53,20 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     useEffect(() => {
         if (isOpen && athlete) {
             setLocalAthlete(athlete);
+            let cancelled = false;
+            const pid = athlete.idPersona ?? athlete.participanteId;
+            resolveAtletaSecondaryRoles(api, {
+                id: pid,
+                documento: athlete.documento ?? athlete.Documento ?? athlete.dni,
+                data: athlete,
+            }).then((meta) => {
+                if (!cancelled) {
+                    setLocalAthlete((prev) => (prev ? { ...prev, ...meta } : prev));
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
         }
     }, [isOpen, athlete]);
 
@@ -331,8 +345,9 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const dadoDeBaja = Boolean(view.dadoDeBaja ?? view.DadoDeBaja) || estadoFichaje === 4;
     const esDelegado = Boolean(view.esDelegado ?? view.EsDelegado);
     const esTutor = Boolean(view.esTutor ?? view.EsTutor);
-    const puedeDejarDeSerAtleta = (esDelegado || esTutor) && !dadoDeBaja;
-    const rolesOtrosTexto = [esDelegado ? 'Delegado' : null, esTutor ? 'Tutor' : null].filter(Boolean).join(' y ');
+    const esEntrenador = Boolean(view.esEntrenador ?? view.EsEntrenador);
+    const puedeDejarDeSerAtleta = (esDelegado || esTutor || esEntrenador) && !dadoDeBaja;
+    const rolesOtrosTexto = formatSecondaryRolesLabel({ esDelegado, esTutor, esEntrenador });
     const puedeRevisarFichaje = estadoFichaje === 0 || estadoFichaje === 1;
 
     const handleDejarDeSerAtletaClick = () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     DollarSign,
     Users,
@@ -15,6 +15,12 @@ import {
     CheckSquare,
     Square,
     History,
+    Upload,
+    FileText,
+    Image as ImageIcon,
+    X,
+    Eye,
+    ExternalLink,
 } from 'lucide-react';
 import { api } from '../../../services/api';
 import PagoService from '../../../services/pagoService';
@@ -25,9 +31,33 @@ import { getEstadoPagoLabel, getEstadoPagoColor, getCategoriaLabel } from '../..
 import { notifyUnreadMessagesChanged } from '../../../hooks/useUnreadMessages';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
+import Modal from '../../../components/common/Modal';
 import PageHeader from '../../../components/common/PageHeader';
 import notify from '../../../services/notify';
 import './ClubPagos.css';
+
+const MAX_COMPROBANTE_BYTES = 6 * 1024 * 1024;
+const ALLOWED_COMPROBANTE_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'application/pdf',
+];
+
+const isPdfAttachment = (url, contentType, nombre) => {
+    if (contentType && contentType.toLowerCase().includes('pdf')) return true;
+    if (nombre && nombre.toLowerCase().endsWith('.pdf')) return true;
+    if (url && (url.toLowerCase().includes('.pdf') || url.startsWith('data:application/pdf'))) return true;
+    return false;
+};
+
+const formatFileSize = (bytes) => {
+    if (!bytes) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+};
 
 const MEDIOS_PAGO = [
     'Transferencia bancaria',
@@ -104,8 +134,44 @@ const ClubPagos = () => {
     const [medioPago, setMedioPago] = useState(MEDIOS_PAGO[0]);
     const [referencia, setReferencia] = useState('');
     const [notas, setNotas] = useState('');
+    const [comprobanteFile, setComprobanteFile] = useState(null);
+    const [comprobantePreviewUrl, setComprobantePreviewUrl] = useState(null);
+    const [dragOver, setDragOver] = useState(false);
+    const [viewerComprobante, setViewerComprobante] = useState(null);
+    const fileInputRef = useRef(null);
     const [submitting, setSubmitting] = useState(false);
     const [copiedCbu, setCopiedCbu] = useState(false);
+
+    useEffect(() => {
+        if (!comprobanteFile || !comprobanteFile.type?.startsWith('image/')) {
+            setComprobantePreviewUrl(null);
+            return undefined;
+        }
+        const objectUrl = URL.createObjectURL(comprobanteFile);
+        setComprobantePreviewUrl(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [comprobanteFile]);
+
+    const handleSelectComprobante = (file) => {
+        if (!file) return;
+        const mime = (file.type || '').toLowerCase();
+        const ext = (file.name || '').toLowerCase();
+        const validExt = /\.(jpe?g|png|webp|gif|pdf)$/.test(ext);
+        if (!ALLOWED_COMPROBANTE_TYPES.includes(mime) && !validExt) {
+            notify.warning('Formato no permitido. Subí una imagen (JPG, PNG, WEBP, GIF) o un PDF.');
+            return;
+        }
+        if (file.size > MAX_COMPROBANTE_BYTES) {
+            notify.warning('El archivo supera el máximo permitido de 6 MB.');
+            return;
+        }
+        setComprobanteFile(file);
+    };
+
+    const clearComprobante = () => {
+        setComprobanteFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    };
 
     const loadAll = useCallback(async () => {
         if (!clubId) return;
@@ -271,14 +337,17 @@ const ClubPagos = () => {
 
         setSubmitting(true);
         try {
-            await PagoService.crearAviso({
-                incluyeAfiliacionClub: incluyeClub,
-                atletasIds: selectedIds,
-                montoInformado: parsedMonto,
-                medioPago,
-                referencia: referencia.trim(),
-                notas: notas.trim() || null,
-            });
+            await PagoService.crearAviso(
+                {
+                    incluyeAfiliacionClub: incluyeClub,
+                    atletasIds: selectedIds,
+                    montoInformado: parsedMonto,
+                    medioPago,
+                    referencia: referencia.trim(),
+                    notas: notas.trim() || null,
+                },
+                comprobanteFile
+            );
             notify.success(
                 'Aviso de pago enviado. Se notificó por mensaje a la federación para corroborar y actualizar los estados.'
             );
@@ -288,6 +357,7 @@ const ClubPagos = () => {
             setMontoManual(false);
             setReferencia('');
             setNotas('');
+            clearComprobante();
             await loadAll();
             notifyUnreadMessagesChanged();
             setActiveTab('historial');
@@ -656,6 +726,68 @@ const ClubPagos = () => {
                                 />
                             </label>
 
+                            <div className="club-pagos-field">
+                                <span>Comprobante de pago (opcional — imagen o PDF, máx. 6 MB)</span>
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                                    style={{ display: 'none' }}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleSelectComprobante(file);
+                                    }}
+                                />
+                                {!comprobanteFile ? (
+                                    <button
+                                        type="button"
+                                        className={`club-pagos-dropzone ${dragOver ? 'drag-over' : ''}`}
+                                        onClick={() => fileInputRef.current?.click()}
+                                        onDragOver={(e) => {
+                                            e.preventDefault();
+                                            setDragOver(true);
+                                        }}
+                                        onDragLeave={() => setDragOver(false)}
+                                        onDrop={(e) => {
+                                            e.preventDefault();
+                                            setDragOver(false);
+                                            const file = e.dataTransfer.files?.[0];
+                                            if (file) handleSelectComprobante(file);
+                                        }}
+                                    >
+                                        <Upload size={20} />
+                                        <strong>Subir imagen o PDF del comprobante</strong>
+                                        <small>Hacé clic o arrastrá el archivo acá (JPG, PNG, WEBP o PDF)</small>
+                                    </button>
+                                ) : (
+                                    <div className="club-pagos-file-preview">
+                                        {comprobantePreviewUrl ? (
+                                            <img
+                                                src={comprobantePreviewUrl}
+                                                alt="Vista previa del comprobante"
+                                                className="club-pagos-file-thumb"
+                                            />
+                                        ) : (
+                                            <div className="club-pagos-file-pdf-icon">
+                                                <FileText size={22} />
+                                            </div>
+                                        )}
+                                        <div className="club-pagos-file-meta">
+                                            <strong title={comprobanteFile.name}>{comprobanteFile.name}</strong>
+                                            <small>{formatFileSize(comprobanteFile.size)}</small>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            className="club-pagos-file-remove"
+                                            onClick={clearComprobante}
+                                            title="Quitar archivo"
+                                        >
+                                            <X size={15} />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
                             <label className="club-pagos-field">
                                 <span>Detalle / Notas (opcional)</span>
                                 <textarea
@@ -743,6 +875,34 @@ const ClubPagos = () => {
                                             <p className="club-aviso-note">{aviso.notas}</p>
                                         )}
 
+                                        {aviso.comprobanteUrl && (
+                                            <div className="club-aviso-attachment">
+                                                <button
+                                                    type="button"
+                                                    className="club-aviso-view-btn"
+                                                    onClick={() =>
+                                                        setViewerComprobante({
+                                                            url: aviso.comprobanteUrl,
+                                                            nombre: aviso.comprobanteNombre || `Comprobante aviso #${aviso.id}`,
+                                                            contentType: aviso.comprobanteContentType,
+                                                        })
+                                                    }
+                                                >
+                                                    {isPdfAttachment(
+                                                        aviso.comprobanteUrl,
+                                                        aviso.comprobanteContentType,
+                                                        aviso.comprobanteNombre
+                                                    ) ? (
+                                                        <FileText size={15} />
+                                                    ) : (
+                                                        <ImageIcon size={15} />
+                                                    )}
+                                                    <Eye size={14} />
+                                                    <span>Ver comprobante adjunto</span>
+                                                </button>
+                                            </div>
+                                        )}
+
                                         {estado === 2 && aviso.motivoRechazo && (
                                             <p className="club-aviso-reject">
                                                 <strong>Motivo de la federación:</strong> {aviso.motivoRechazo}
@@ -755,6 +915,56 @@ const ClubPagos = () => {
                     )}
                 </Card>
             )}
+
+            <Modal
+                isOpen={Boolean(viewerComprobante)}
+                onClose={() => setViewerComprobante(null)}
+                title={viewerComprobante?.nombre || 'Comprobante de pago'}
+                size="large"
+                footer={
+                    viewerComprobante ? (
+                        <div className="club-pagos-viewer-footer">
+                            <a
+                                href={viewerComprobante.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="club-pagos-open-link"
+                            >
+                                <ExternalLink size={15} /> Abrir en nueva pestaña
+                            </a>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setViewerComprobante(null)}
+                            >
+                                Cerrar
+                            </Button>
+                        </div>
+                    ) : null
+                }
+            >
+                {viewerComprobante && (
+                    <div className="club-pagos-viewer-body">
+                        {isPdfAttachment(
+                            viewerComprobante.url,
+                            viewerComprobante.contentType,
+                            viewerComprobante.nombre
+                        ) ? (
+                            <iframe
+                                src={viewerComprobante.url}
+                                title={viewerComprobante.nombre}
+                                className="club-pagos-viewer-pdf"
+                            />
+                        ) : (
+                            <img
+                                src={viewerComprobante.url}
+                                alt={viewerComprobante.nombre}
+                                className="club-pagos-viewer-img"
+                            />
+                        )}
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 };

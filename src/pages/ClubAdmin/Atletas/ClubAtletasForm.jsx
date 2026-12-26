@@ -20,7 +20,7 @@ import AtletaPendingPhotos, {
     uploadPendingAtletaPhotos,
     formatPhotosUploadNote,
 } from '../../../components/forms/AtletaPendingPhotos';
-import { getParticipanteId } from '../../../utils/atletaUtils';
+import { getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
 import { toUserFacingErrorMessage } from '../../../utils/friendlyError';
 import { getClubId } from '../../../utils/apiHelpers';
 import './ClubAtletas.css';
@@ -83,7 +83,7 @@ const ClubAtletasForm = () => {
     });
 
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
-    const [atletaRolesMeta, setAtletaRolesMeta] = useState({ esDelegado: false, esTutor: false, dadoDeBaja: false });
+    const [atletaRolesMeta, setAtletaRolesMeta] = useState({ esDelegado: false, esTutor: false, esEntrenador: false, dadoDeBaja: false });
     const [showDejarAtletaModal, setShowDejarAtletaModal] = useState(false);
     const [bajandoRolAtleta, setBajandoRolAtleta] = useState(false);
 
@@ -227,12 +227,20 @@ const ClubAtletasForm = () => {
                 perteneceSeleccion: data.perteneceSeleccion ?? data.PerteneceSeleccion ?? false,
                 sexo: sexo || 1,
             });
-            const estadoFichaje = Number(data.estadoFichaje ?? data.EstadoFichaje ?? 0);
-            setAtletaRolesMeta({
-                esDelegado: Boolean(data.esDelegado ?? data.EsDelegado),
-                esTutor: Boolean(data.esTutor ?? data.EsTutor),
-                dadoDeBaja: Boolean(data.dadoDeBaja ?? data.DadoDeBaja) || estadoFichaje === 4,
+            const docResolved = pick(
+                persona.documento,
+                persona.Documento,
+                persona.dni,
+                persona.Dni,
+                nested.documento,
+                nested.Documento
+            );
+            const rolesMeta = await resolveAtletaSecondaryRoles(api, {
+                id: athleteId,
+                documento: docResolved,
+                data,
             });
+            setAtletaRolesMeta(rolesMeta);
 
             if (athleteId) {
                 try {
@@ -510,10 +518,8 @@ const ClubAtletasForm = () => {
         }
     };
 
-    const puedeDejarDeSerAtleta = Boolean(id) && (atletaRolesMeta.esDelegado || atletaRolesMeta.esTutor) && !atletaRolesMeta.dadoDeBaja;
-    const rolesOtrosTexto = [atletaRolesMeta.esDelegado ? 'Delegado' : null, atletaRolesMeta.esTutor ? 'Tutor' : null]
-        .filter(Boolean)
-        .join(' y ');
+    const puedeDejarDeSerAtleta = Boolean(id) && (atletaRolesMeta.esDelegado || atletaRolesMeta.esTutor || atletaRolesMeta.esEntrenador) && !atletaRolesMeta.dadoDeBaja;
+    const rolesOtrosTexto = formatSecondaryRolesLabel(atletaRolesMeta);
 
     const handleConfirmDejarAtleta = async () => {
         if (!id) return;

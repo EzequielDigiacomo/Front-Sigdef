@@ -42,7 +42,20 @@ const PagoService = {
         return api.get(scopeQuery('/pagos/avisos', fedId));
     },
 
-    crearAviso: async (avisoData) => {
+    crearAviso: async (avisoData, comprobanteFile = null) => {
+        if (comprobanteFile) {
+            const formData = new FormData();
+            formData.append('incluyeAfiliacionClub', String(Boolean(avisoData.incluyeAfiliacionClub)));
+            formData.append('atletasIdsJson', JSON.stringify(avisoData.atletasIds || []));
+            formData.append('montoInformado', String(avisoData.montoInformado ?? 0));
+            formData.append('medioPago', avisoData.medioPago || '');
+            formData.append('referencia', avisoData.referencia || '');
+            if (avisoData.notas) {
+                formData.append('notas', avisoData.notas);
+            }
+            formData.append('comprobante', comprobanteFile);
+            return api.upload('/pagos/avisos', formData);
+        }
         return api.post('/pagos/avisos', avisoData);
     },
 

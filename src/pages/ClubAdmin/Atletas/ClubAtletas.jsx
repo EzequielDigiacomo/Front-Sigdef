@@ -17,7 +17,7 @@ import DocumentUploadModal from '../../../components/common/DocumentUploadModal'
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
 import { getEstadoPagoLabel, getEstadoPagoColor, getCategoriaLabel, PARENTESCO_MAP, getEstadoFichajeLabel, getEstadoFichajeColor, getEstadoAptoLabel, getEstadoAptoColor } from '../../../utils/enums';
 import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatusCell';
-import { buildAtletaUpdatePayload, getParticipanteId } from '../../../utils/atletaUtils';
+import { buildAtletaUpdatePayload, getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
 import notify from '../../../services/notify';
@@ -498,8 +498,9 @@ const ClubAtletas = () => {
 
             // Preferir detalle de atleta (ya trae participante) antes que dump Persona
             let persona = atleta.participante || atleta.Participante || null;
+            let detail = null;
             try {
-                const detail = await api.get(`/Atleta/${athleteId}`, { silentErrors: true });
+                detail = await api.get(`/Atleta/${athleteId}`, { silentErrors: true });
                 persona =
                     detail?.participante ||
                     detail?.Participante ||
@@ -508,6 +509,17 @@ const ClubAtletas = () => {
             } catch {
                 /* usar datos de fila */
             }
+
+            const rolesMeta = await resolveAtletaSecondaryRoles(api, {
+                id: athleteId,
+                documento:
+                    atleta.documento ||
+                    persona?.documento ||
+                    persona?.Documento ||
+                    persona?.dni ||
+                    persona?.Dni,
+                data: detail || atleta,
+            });
 
             const relaciones = await api.get('/AtletaTutor').catch(() => []);
             let tutorDetailsObj = null;
@@ -573,7 +585,12 @@ const ClubAtletas = () => {
 
             setAtletaDetails({
                 ...atleta,
+                ...(detail || {}),
                 idPersona: athleteId,
+                esDelegado: rolesMeta.esDelegado,
+                esTutor: rolesMeta.esTutor,
+                esEntrenador: rolesMeta.esEntrenador,
+                dadoDeBaja: rolesMeta.dadoDeBaja,
                 personaCompleta: persona,
                 tutor: tutorDetailsObj,
             });
@@ -898,6 +915,35 @@ const ClubAtletas = () => {
                     </div>
                 ) : atletaDetails ? (
                     <div className="atleta-details-modal">
+                        {(atletaDetails.esDelegado || atletaDetails.esTutor || atletaDetails.esEntrenador) && !atletaDetails.dadoDeBaja && (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    gap: '0.75rem',
+                                    flexWrap: 'wrap',
+                                    padding: '0.65rem 0.9rem',
+                                    marginBottom: '1rem',
+                                    borderRadius: '8px',
+                                    background: 'rgba(59, 130, 246, 0.1)',
+                                    border: '1px solid rgba(59, 130, 246, 0.35)',
+                                }}
+                            >
+                                <span style={{ fontSize: '0.84rem' }}>
+                                    También tiene rol de{' '}
+                                    <strong>{formatSecondaryRolesLabel(atletaDetails)}</strong>
+                                </span>
+                                <Button
+                                    variant="danger"
+                                    size="sm"
+                                    icon={UserX}
+                                    onClick={handleDejarAtletaClick}
+                                >
+                                    Dejar de ser atleta
+                                </Button>
+                            </div>
+                        )}
                         <div className="detail-section">
                             <h4><User size={18} /> Información Personal</h4>
                             <div className="detail-grid">
@@ -1076,16 +1122,12 @@ const ClubAtletas = () => {
                             )}
                         </div>
 
-                        {(atletaDetails.esDelegado || atletaDetails.esTutor) && !atletaDetails.dadoDeBaja && (
+                        {(atletaDetails.esDelegado || atletaDetails.esTutor || atletaDetails.esEntrenador) && !atletaDetails.dadoDeBaja && (
                             <div className="detail-section">
                                 <h4><UserX size={18} /> Dejar de ser atleta</h4>
                                 <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: 0 }}>
                                     Esta persona también tiene rol de{' '}
-                                    <strong>
-                                        {[atletaDetails.esDelegado ? 'Delegado' : null, atletaDetails.esTutor ? 'Tutor' : null]
-                                            .filter(Boolean)
-                                            .join(' y ')}
-                                    </strong>
+                                    <strong>{formatSecondaryRolesLabel(atletaDetails)}</strong>
                                     . Si deja de competir, conservará ese rol. Si tiene eventos futuros pendientes la solicitud será rechazada; si tuvo eventos pasados quedará como "Dado de baja" para conservar su historial.
                                 </p>
                                 <Button
@@ -1209,7 +1251,7 @@ const ClubAtletas = () => {
                 onClose={() => !bajandoRolAtleta && setShowDejarAtletaModal(false)}
                 onConfirm={handleConfirmDejarAtleta}
                 title="Dejar de ser atleta"
-                message={`¿Confirmás que ${atletaDetails?.nombrePersona || 'esta persona'} deje de ser atleta? Conservará su rol de ${[atletaDetails?.esDelegado ? 'Delegado' : null, atletaDetails?.esTutor ? 'Tutor' : null].filter(Boolean).join(' y ') || 'Delegado / Tutor'}. Si está inscripto en un evento pendiente, la solicitud se negará hasta que finalice.`}
+                message={`¿Confirmás que ${atletaDetails?.nombrePersona || 'esta persona'} deje de ser atleta? Conservará su rol de ${formatSecondaryRolesLabel(atletaDetails) || 'Delegado / Tutor'}. Si está inscripto en un evento pendiente, la solicitud se negará hasta que finalice.`}
                 confirmText="Confirmar baja de atleta"
                 cancelText="Cancelar"
                 type="warning"

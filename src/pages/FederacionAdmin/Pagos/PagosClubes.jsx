@@ -17,6 +17,10 @@ import {
     Check,
     XCircle,
     Clock,
+    Eye,
+    FileText,
+    Image as ImageIcon,
+    ExternalLink,
 } from 'lucide-react';
 import { api } from '../../../services/api';
 import PagoService from '../../../services/pagoService';
@@ -36,6 +40,13 @@ import RegistrarPagoModal from './RegistrarPagoModal';
 import './PagosClubes.css';
 
 const ESTADO_PAGO_PAGADO = 1;
+
+const isPdfAttachment = (url, contentType, nombre) => {
+    if (contentType && contentType.toLowerCase().includes('pdf')) return true;
+    if (nombre && nombre.toLowerCase().endsWith('.pdf')) return true;
+    if (url && (url.toLowerCase().includes('.pdf') || url.startsWith('data:application/pdf'))) return true;
+    return false;
+};
 
 const normalizeClub = (c) => ({
     idClub: getClubId(c, { allowBareId: true }),
@@ -180,6 +191,7 @@ const PagosClubes = () => {
     const [reviewingAviso, setReviewingAviso] = useState(null);
     const [rejectAvisoModal, setRejectAvisoModal] = useState(null);
     const [rejectMotivo, setRejectMotivo] = useState('');
+    const [viewerComprobante, setViewerComprobante] = useState(null);
     const [confirmApproveAviso, setConfirmApproveAviso] = useState(null);
     const [federacion, setFederacion] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -1066,6 +1078,53 @@ const PagosClubes = () => {
                                             </p>
                                         )}
 
+                                        {aviso.comprobanteUrl && (() => {
+                                            const esPdf = isPdfAttachment(
+                                                aviso.comprobanteUrl,
+                                                aviso.comprobanteContentType,
+                                                aviso.comprobanteNombre
+                                            );
+                                            const openViewer = () =>
+                                                setViewerComprobante({
+                                                    url: aviso.comprobanteUrl,
+                                                    nombre: aviso.comprobanteNombre || `Comprobante aviso #${aviso.id}`,
+                                                    contentType: aviso.comprobanteContentType,
+                                                });
+                                            return (
+                                                <div className="aviso-comprobante-box">
+                                                    {!esPdf ? (
+                                                        <button
+                                                            type="button"
+                                                            className="aviso-comprobante-thumb-btn"
+                                                            onClick={openViewer}
+                                                            title="Ampliar comprobante"
+                                                        >
+                                                            <img
+                                                                src={aviso.comprobanteUrl}
+                                                                alt="Comprobante adjunto"
+                                                                className="aviso-comprobante-thumb"
+                                                            />
+                                                        </button>
+                                                    ) : (
+                                                        <div className="aviso-comprobante-pdf-badge">
+                                                            <FileText size={20} />
+                                                        </div>
+                                                    )}
+                                                    <div className="aviso-comprobante-meta">
+                                                        <span className="aviso-detail-label">Comprobante adjunto</span>
+                                                        <strong>{aviso.comprobanteNombre || 'Archivo adjunto'}</strong>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className="aviso-comprobante-view-btn"
+                                                        onClick={openViewer}
+                                                    >
+                                                        <Eye size={14} /> Ver comprobante
+                                                    </button>
+                                                </div>
+                                            );
+                                        })()}
+
                                         {estado === 2 && aviso.motivoRechazo && (
                                             <p className="aviso-rechazo-motivo">
                                                 <strong>Motivo de rechazo:</strong> {aviso.motivoRechazo}
@@ -1385,6 +1444,33 @@ const PagosClubes = () => {
                                                 </td>
                                                 <td data-label="Acciones">
                                                     <div className="pagos-recibo-actions">
+                                                        {recibo.comprobanteUrl && (
+                                                            <button
+                                                                type="button"
+                                                                className="pagos-btn-icon pagos-btn-comprobante"
+                                                                title="Ver comprobante adjunto"
+                                                                onClick={() =>
+                                                                    setViewerComprobante({
+                                                                        url: recibo.comprobanteUrl,
+                                                                        nombre:
+                                                                            recibo.comprobanteNombre ||
+                                                                            `Comprobante recibo #${recibo.id}`,
+                                                                        contentType: null,
+                                                                    })
+                                                                }
+                                                            >
+                                                                {isPdfAttachment(
+                                                                    recibo.comprobanteUrl,
+                                                                    null,
+                                                                    recibo.comprobanteNombre
+                                                                ) ? (
+                                                                    <FileText size={14} />
+                                                                ) : (
+                                                                    <ImageIcon size={14} />
+                                                                )}
+                                                                <span>Comprobante</span>
+                                                            </button>
+                                                        )}
                                                         <button
                                                             type="button"
                                                             className="pagos-btn-icon"
@@ -1529,6 +1615,56 @@ const PagosClubes = () => {
                         />
                     </label>
                 </div>
+            </Modal>
+
+            <Modal
+                isOpen={Boolean(viewerComprobante)}
+                onClose={() => setViewerComprobante(null)}
+                title={viewerComprobante?.nombre || 'Comprobante de pago'}
+                size="large"
+                footer={
+                    viewerComprobante ? (
+                        <div className="aviso-viewer-footer">
+                            <a
+                                href={viewerComprobante.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="aviso-viewer-open-link"
+                            >
+                                <ExternalLink size={15} /> Abrir en nueva pestaña
+                            </a>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                onClick={() => setViewerComprobante(null)}
+                            >
+                                Cerrar
+                            </Button>
+                        </div>
+                    ) : null
+                }
+            >
+                {viewerComprobante && (
+                    <div className="aviso-viewer-body">
+                        {isPdfAttachment(
+                            viewerComprobante.url,
+                            viewerComprobante.contentType,
+                            viewerComprobante.nombre
+                        ) ? (
+                            <iframe
+                                src={viewerComprobante.url}
+                                title={viewerComprobante.nombre}
+                                className="aviso-viewer-pdf"
+                            />
+                        ) : (
+                            <img
+                                src={viewerComprobante.url}
+                                alt={viewerComprobante.nombre}
+                                className="aviso-viewer-img"
+                            />
+                        )}
+                    </div>
+                )}
             </Modal>
 
             <ConfirmationModal
