@@ -82,6 +82,9 @@ const normalizeAtleta = (a) => {
         (Array.isArray(a.tutores) && a.tutores.length > 0) ||
         (Array.isArray(a.Tutores) && a.Tutores.length > 0);
 
+    const estadoFichaje = Number(a.estadoFichaje ?? a.EstadoFichaje ?? 0);
+    const dadoDeBaja = Boolean(a.dadoDeBaja ?? a.DadoDeBaja) || estadoFichaje === 4;
+
     return {
         ...a,
         idPersona: a.idPersona ?? a.IdPersona ?? a.participanteId ?? a.ParticipanteId,
@@ -93,7 +96,11 @@ const normalizeAtleta = (a) => {
         categoriaNombre: a.categoriaNombre ?? a.CategoriaNombre ?? null,
         perteneceSeleccion: a.perteneceSeleccion ?? a.PerteneceSeleccion ?? false,
         estadoPago: a.estadoPago ?? a.EstadoPago,
-        estadoFichaje: a.estadoFichaje ?? a.EstadoFichaje ?? 0,
+        estadoFichaje,
+        dadoDeBaja,
+        esDelegado: Boolean(a.esDelegado ?? a.EsDelegado),
+        esTutor: Boolean(a.esTutor ?? a.EsTutor),
+        esEntrenador: Boolean(a.esEntrenador ?? a.EsEntrenador),
         estadoApto: a.estadoApto ?? a.EstadoApto ?? 'Faltante',
         estaHabilitado: !!(a.estaHabilitado ?? a.EstaHabilitado),
         fechaCreacion: a.fechaCreacion ?? a.FechaCreacion,
@@ -129,6 +136,7 @@ const AtletasList = () => {
     const [existingDocuments, setExistingDocuments] = useState([]);
     
     const [searchTerm, setSearchTerm] = useState('');
+    const [showDadosDeBaja, setShowDadosDeBaja] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [itemsPerPage] = useState(10);
     const navigate = useNavigate();
@@ -163,7 +171,7 @@ const AtletasList = () => {
     useEffect(() => {
         loadAtletas();
         loadClubs();
-    }, [currentPage, itemsPerPage, debouncedSearchTerm, fedId]);
+    }, [currentPage, itemsPerPage, debouncedSearchTerm, fedId, showDadosDeBaja]);
 
     const loadClubs = async () => {
         try {
@@ -238,12 +246,15 @@ const AtletasList = () => {
             // Intentar endpoint paginado primero
             try {
                 const response = await api.get(withFederationScope(
-                    `/Atleta/paged?pageNumber=${currentPage}&pageSize=${itemsPerPage}&searchTerm=${encodeURIComponent(debouncedSearchTerm)}`,
+                    `/Atleta/paged?pageNumber=${currentPage}&pageSize=${itemsPerPage}&searchTerm=${encodeURIComponent(debouncedSearchTerm)}&incluirDadosDeBaja=${showDadosDeBaja}`,
                     fedId
                 ));
                 
                 if (response && response.data) {
-                    const normalized = (response.data || []).map(normalizeAtleta);
+                    const normalizedAll = (response.data || []).map(normalizeAtleta);
+                    const normalized = showDadosDeBaja
+                        ? normalizedAll
+                        : normalizedAll.filter((a) => !a.dadoDeBaja);
                     const relaciones = await api.get(withFederationScope('/AtletaTutor', fedId)).catch(() => []);
                     const conTutor = new Set(
                         (Array.isArray(relaciones) ? relaciones : [])
@@ -264,11 +275,11 @@ const AtletasList = () => {
 
             // Fallback: usar /Atleta completo con paginación client-side
             // El backend ya filtra por IdFederacion cuando se envía ?idFederacion= (TenantProvider)
-            const allAtletas = await api.get(withFederationScope('/Atleta', fedId));
+            const allAtletas = await api.get(withFederationScope(`/Atleta?incluirDadosDeBaja=${showDadosDeBaja}`, fedId));
             let atletasArray = Array.isArray(allAtletas) ? allAtletas : [];
 
             // Normalizar campos
-            const normalized = atletasArray.map(a => {
+            const normalizedRaw = atletasArray.map(a => {
                 const base = normalizeAtleta(a);
                 return {
                     ...base,
@@ -298,6 +309,10 @@ const AtletasList = () => {
                     ),
                 };
             });
+
+            const normalized = showDadosDeBaja
+                ? normalizedRaw
+                : normalizedRaw.filter((a) => !a.dadoDeBaja);
 
             // Filtrar por búsqueda (tokens: orden y mayúsculas no importan)
             const filtered = debouncedSearchTerm
@@ -433,8 +448,19 @@ const AtletasList = () => {
 
             {isMobileView ? (
                 <div className="mobile-list-container">
-                    <div className="mobile-search">
+                    <div className="mobile-search" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         <FormField icon={Search} placeholder="Buscar atleta..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                        <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.82rem', color: 'var(--text-secondary)', cursor: 'pointer' }}>
+                            <input
+                                type="checkbox"
+                                checked={showDadosDeBaja}
+                                onChange={(e) => {
+                                    setShowDadosDeBaja(e.target.checked);
+                                    setCurrentPage(1);
+                                }}
+                            />
+                            Mostrar dados de baja
+                        </label>
                     </div>
                     {loading ? (
                         <p className="text-center">Cargando...</p>
@@ -446,7 +472,11 @@ const AtletasList = () => {
                                 key={atleta.idPersona}
                                 title={atleta.nombrePersona}
                                 subtitle={atleta.nombreClub}
-                                badge={atleta.perteneceSeleccion ? <span className="badge badge-success">Selección</span> : null}
+                                badge={
+                                    atleta.dadoDeBaja
+                                        ? <span className="badge badge-danger">Dado de baja</span>
+                                        : (atleta.perteneceSeleccion ? <span className="badge badge-success">Selección</span> : null)
+                                }
                                 details={[
                                     { label: 'DNI', value: atleta.documento },
                                     { label: 'Categoría', value: formatCategoria(atleta) },
@@ -517,9 +547,33 @@ const AtletasList = () => {
                 </div>
             ) : (
                 <Card>
-                    <div className="filters-bar" style={{ display: 'flex', justifyContent: 'space-between', gap: '2rem', flexWrap: 'wrap' }}>
-                        <div style={{ flex: 1, minWidth: '300px' }}>
-                            <FormField icon={Search} placeholder="Buscar por nombre, DNI, club..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                    <div className="filters-bar" style={{ display: 'flex', justifyContent: 'space-between', gap: '1.25rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                        <div style={{ flex: 1, minWidth: '260px', display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                            <div style={{ flex: 1, minWidth: '220px' }}>
+                                <FormField icon={Search} placeholder="Buscar por nombre, DNI, club..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                            </div>
+                            <label
+                                style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.45rem',
+                                    fontSize: '0.84rem',
+                                    color: 'var(--text-secondary)',
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                    userSelect: 'none',
+                                }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={showDadosDeBaja}
+                                    onChange={(e) => {
+                                        setShowDadosDeBaja(e.target.checked);
+                                        setCurrentPage(1);
+                                    }}
+                                />
+                                Mostrar dados de baja
+                            </label>
                         </div>
                         
                         <div className="bulk-actions" style={{ 
@@ -625,10 +679,17 @@ const AtletasList = () => {
                                         <tr
                                             key={atleta.idPersona}
                                             onClick={() => handleRowClick(atleta)}
-                                            style={{ cursor: 'pointer' }}
+                                            style={{ cursor: 'pointer', opacity: atleta.dadoDeBaja ? 0.72 : 1 }}
                                             className="hover:bg-gray-50"
                                         >
-                                            <td>{atleta.nombrePersona || '-'}</td>
+                                            <td>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                                                    <span>{atleta.nombrePersona || '-'}</span>
+                                                    {atleta.dadoDeBaja && (
+                                                        <span className="badge badge-sm badge-danger">Dado de baja</span>
+                                                    )}
+                                                </div>
+                                            </td>
                                             <td>{atleta.documento}</td>
                                             <td>{atleta.edad !== null ? `${atleta.edad} ` : '-'}</td>
                                             <td>{atleta.nombreClub || '-'}</td>

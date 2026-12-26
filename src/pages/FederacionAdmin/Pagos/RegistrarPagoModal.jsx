@@ -4,7 +4,7 @@ import Modal from '../../../components/common/Modal';
 import Button from '../../../components/common/Button';
 import './PagosClubes.css';
 
-const RegistrarPagoModal = ({ isOpen, onClose, onSubmit, paymentType, entityName }) => {
+const RegistrarPagoModal = ({ isOpen, onClose, onSubmit, paymentType, entityName, defaultMonto = 0 }) => {
     const [monto, setMonto] = useState('');
     const [referencia, setReferencia] = useState('');
     const [notas, setNotas] = useState('');
@@ -13,13 +13,14 @@ const RegistrarPagoModal = ({ isOpen, onClose, onSubmit, paymentType, entityName
 
     useEffect(() => {
         if (isOpen) {
-            setMonto('');
+            const suggested = Number(defaultMonto);
+            setMonto(Number.isFinite(suggested) && suggested > 0 ? String(suggested) : '');
             setReferencia('');
             setNotas('');
             setError(null);
             setLoading(false);
         }
-    }, [isOpen]);
+    }, [isOpen, defaultMonto]);
 
     const getTitle = () => {
         switch (paymentType) {

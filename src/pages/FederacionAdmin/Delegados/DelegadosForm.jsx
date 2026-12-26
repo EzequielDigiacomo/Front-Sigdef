@@ -23,6 +23,7 @@ import DelegadoAtletaFields, {
     categoriaDesdeFechaNacimiento,
     mapAtletaResponseToData,
     buildAtletaPayloadFromDelegado,
+    isAtletaEstadoBaja,
 } from '../../../components/forms/DelegadoAtletaFields';
 import {
     mapPersonaToDelegadoForm as mapPersonaToForm,
@@ -98,6 +99,8 @@ const DelegadosForm = () => {
     });
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
     const [esAtleta, setEsAtleta] = useState(false);
+    const [alreadyAtleta, setAlreadyAtleta] = useState(false);
+    const [atletaInactivo, setAtletaInactivo] = useState(false);
     const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
     const {
         fieldErrors,
@@ -214,15 +217,32 @@ const DelegadosForm = () => {
     };
 
     const loadExistingAtleta = async (pid) => {
-        if (!pid) return;
+        if (!pid) {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            return;
+        }
         try {
             const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
             if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
-                setEsAtleta(true);
-                setAtletaData(mapAtletaResponseToData(atletaRes));
+                if (isAtletaEstadoBaja(atletaRes)) {
+                    setAlreadyAtleta(false);
+                    setAtletaInactivo(true);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                } else {
+                    setAlreadyAtleta(true);
+                    setAtletaInactivo(false);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                }
+                return;
             }
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
         } catch {
-            /* la persona aún no tiene ficha de atleta */
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
         }
     };
 
@@ -271,6 +291,8 @@ const DelegadosForm = () => {
     const clearPersonaLink = () => {
         setPersonaFound(false);
         setParticipanteId(null);
+        setAlreadyAtleta(false);
+        setAtletaInactivo(false);
     };
 
     const buscarPersonaPorDni = async (docOverride, { notify = true } = {}) => {
@@ -471,7 +493,7 @@ const DelegadosForm = () => {
             clientErrors.documento = 'Ingresá al menos 7 dígitos del DNI.';
         }
 
-        if (esAtleta && !formData.fechaNacimiento) {
+        if (!alreadyAtleta && esAtleta && !formData.fechaNacimiento) {
             clientErrors.fechaNacimiento = 'La fecha de nacimiento es obligatoria si el delegado también es atleta.';
         }
 
@@ -535,8 +557,9 @@ const DelegadosForm = () => {
                 }
             }
 
-            // 4) Ficha AtletaFederacion si se marcó "¿Es atleta? = Sí"
-            if (esAtleta && pid) {
+            // 4) Ficha AtletaFederacion si se marcó "¿Es atleta? = Sí" (o reactivación)
+            const shouldCreateAtleta = !alreadyAtleta && esAtleta && pid;
+            if (shouldCreateAtleta) {
                 await api.post(
                     '/Atleta',
                     buildAtletaPayloadFromDelegado({
@@ -551,8 +574,10 @@ const DelegadosForm = () => {
             const photosNote = pid
                 ? formatPhotosUploadNote(await uploadPendingAtletaPhotos(pid, pendingPhotos))
                 : '';
-            const okMsg = `${esAtleta
-                ? 'Delegado y perfil de atleta guardados correctamente.'
+            const okMsg = `${shouldCreateAtleta
+                ? (atletaInactivo
+                    ? 'Delegado guardado y perfil de atleta reactivado correctamente.'
+                    : 'Delegado y perfil de atleta guardados correctamente.')
                 : (personaFound || pid
                     ? 'Delegado guardado. La persona puede ser atleta, entrenador y delegado a la vez.'
                     : 'Delegado guardado correctamente.')}${photosNote}`;
@@ -695,7 +720,7 @@ const DelegadosForm = () => {
                         </div>
 
                         <div className="form-group">
-                            <label>Fecha Nacimiento {esAtleta ? '*' : ''}</label>
+                            <label>Fecha Nacimiento {!alreadyAtleta && esAtleta ? '*' : ''}</label>
                             <input
                                 type="date"
                                 name="fechaNacimiento"
@@ -804,6 +829,19 @@ const DelegadosForm = () => {
                             fieldErrors={fieldErrors}
                             idPrefix="fed-del"
                             fedId={fedId}
+                            alreadyAtleta={alreadyAtleta}
+                            atletaInactivo={atletaInactivo}
+                            onOpenAtleta={
+                                participanteId
+                                    ? () =>
+                                          navigate(
+                                              fedId
+                                                  ? `/superadmin/federacion/${fedId}/atletas/editar/${participanteId}`
+                                                  : `/dashboard/atletas/editar/${participanteId}`
+                                          )
+                                    : null
+                            }
+                            roleLabel="delegado"
                         />
                     </div>
 

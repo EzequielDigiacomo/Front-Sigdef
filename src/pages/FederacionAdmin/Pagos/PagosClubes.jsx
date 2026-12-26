@@ -13,9 +13,15 @@ import {
     FileDown,
     Printer,
     Share2,
+    BellRing,
+    Check,
+    XCircle,
+    Clock,
 } from 'lucide-react';
 import { api } from '../../../services/api';
 import PagoService from '../../../services/pagoService';
+import { notifyUnreadMessagesChanged } from '../../../hooks/useUnreadMessages';
+import Modal from '../../../components/common/Modal';
 import { withFederationScope, getClubFederationId, pick, getClubId } from '../../../utils/apiHelpers';
 import { getEstadoPagoLabel, getEstadoPagoColor } from '../../../utils/enums';
 import { matchesSearch } from '../../../utils/searchUtils';
@@ -169,6 +175,12 @@ const PagosClubes = () => {
     const [clubes, setClubes] = useState([]);
     const [atletas, setAtletas] = useState([]);
     const [recibos, setRecibos] = useState([]);
+    const [avisos, setAvisos] = useState([]);
+    const [avisoFilter, setAvisoFilter] = useState('pendientes');
+    const [reviewingAviso, setReviewingAviso] = useState(null);
+    const [rejectAvisoModal, setRejectAvisoModal] = useState(null);
+    const [rejectMotivo, setRejectMotivo] = useState('');
+    const [confirmApproveAviso, setConfirmApproveAviso] = useState(null);
     const [federacion, setFederacion] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -235,6 +247,16 @@ const PagosClubes = () => {
         setRecibos(list);
     }, [fedId]);
 
+    const loadAvisos = useCallback(async () => {
+        try {
+            const data = await PagoService.getAvisos(fedId);
+            setAvisos(Array.isArray(data) ? data : []);
+        } catch (err) {
+            console.warn('No se pudieron cargar avisos de pago:', err?.message);
+            setAvisos([]);
+        }
+    }, [fedId]);
+
     const loadFederacion = useCallback(async () => {
         const targetFedId = fedId || user?.idFederacion || null;
         try {
@@ -256,8 +278,8 @@ const PagosClubes = () => {
     }, [fedId, user?.idFederacion]);
 
     const loadAll = useCallback(async () => {
-        await Promise.all([loadClubes(), loadAtletas(), loadHistorial(), loadFederacion()]);
-    }, [loadClubes, loadAtletas, loadHistorial, loadFederacion]);
+        await Promise.all([loadClubes(), loadAtletas(), loadHistorial(), loadAvisos(), loadFederacion()]);
+    }, [loadClubes, loadAtletas, loadHistorial, loadAvisos, loadFederacion]);
 
     useEffect(() => {
         let cancelled = false;
@@ -522,10 +544,74 @@ const PagosClubes = () => {
     const deudorCount = clubes.length - alDiaCount;
     const atletasAlDiaCount = atletas.filter((a) => a.alDia).length;
     const atletasDeudorCount = atletas.length - atletasAlDiaCount;
+    const avisosPendientesCount = avisos.filter((a) => Number(a.estado ?? a.Estado) === 0).length;
 
     const isClubesTab = activeTab === 'clubes';
     const isAtletasTab = activeTab === 'atletas';
     const isRecibosTab = activeTab === 'recibos';
+    const isAvisosTab = activeTab === 'avisos';
+
+    const filteredAvisos = avisos.filter((aviso) => {
+        const est = Number(aviso.estado ?? aviso.Estado ?? 0);
+        if (avisoFilter === 'pendientes' && est !== 0) return false;
+        if (avisoFilter === 'aprobados' && est !== 1) return false;
+        if (avisoFilter === 'rechazados' && est !== 2) return false;
+        if (!searchTerm.trim()) return true;
+        const atletasTexto = (aviso.atletas || [])
+            .map((a) => `${a.nombreCompleto || ''} ${a.documento || ''}`)
+            .join(' ');
+        return matchesSearch(
+            searchTerm,
+            aviso.clubNombre,
+            aviso.referencia,
+            aviso.medioPago,
+            aviso.notas,
+            aviso.enviadoPor,
+            atletasTexto
+        );
+    });
+
+    const handleConfirmApproveAviso = async () => {
+        if (!confirmApproveAviso) return;
+        const aviso = confirmApproveAviso;
+        setReviewingAviso(aviso.id);
+        try {
+            await PagoService.aprobarAviso(aviso.id, fedId);
+            setConfirmApproveAviso(null);
+            await loadAll();
+            notifyUnreadMessagesChanged();
+            showAlert(
+                'success',
+                `Aviso #${aviso.id} aprobado: se actualizaron los estados de pago y se generaron los recibos.`
+            );
+        } catch (err) {
+            showAlert('error', err.message || 'No se pudo aprobar el aviso de pago.');
+        } finally {
+            setReviewingAviso(null);
+        }
+    };
+
+    const handleConfirmRejectAviso = async () => {
+        if (!rejectAvisoModal) return;
+        if (!rejectMotivo.trim()) {
+            showAlert('error', 'Indicá el motivo del rechazo.');
+            return;
+        }
+        const aviso = rejectAvisoModal;
+        setReviewingAviso(aviso.id);
+        try {
+            await PagoService.rechazarAviso(aviso.id, rejectMotivo.trim(), fedId);
+            setRejectAvisoModal(null);
+            setRejectMotivo('');
+            await loadAll();
+            notifyUnreadMessagesChanged();
+            showAlert('success', `Aviso #${aviso.id} rechazado y notificado al club.`);
+        } catch (err) {
+            showAlert('error', err.message || 'No se pudo rechazar el aviso de pago.');
+        } finally {
+            setReviewingAviso(null);
+        }
+    };
 
     const reciboAtletaNombre =
         reciboAtletaId == null
@@ -605,18 +691,22 @@ const PagosClubes = () => {
                         ? 'Clubes Afiliados'
                         : isAtletasTab
                           ? 'Atletas Federados'
-                          : 'Recibos'
+                          : isAvisosTab
+                            ? 'Avisos de Pago de Clubes'
+                            : 'Recibos'
                 }
                 subtitle={
                     isClubesTab
                         ? 'Estado de pago de la suscripción anual a la federación (sincronizado con SportTrack).'
                         : isAtletasTab
                           ? 'Marcá quién debe la cuota de afiliación y registrá el cobro de cada atleta.'
-                          : reciboAtletaNombre
-                            ? `Historial de recibos de ${reciboAtletaNombre}.`
-                            : 'Historial de todos los recibos registrados (clubes y atletas).'
+                          : isAvisosTab
+                            ? 'Corroborá los pagos informados por los clubes y aprobá en un clic el estado de todos los atletas incluidos.'
+                            : reciboAtletaNombre
+                              ? `Historial de recibos de ${reciboAtletaNombre}.`
+                              : 'Historial de todos los recibos registrados (clubes y atletas).'
                 }
-                icon={isClubesTab ? Building2 : isAtletasTab ? Users : Receipt}
+                icon={isClubesTab ? Building2 : isAtletasTab ? Users : isAvisosTab ? BellRing : Receipt}
                 backTo={backTo}
                 backLabel={isSuperAdminView ? 'Dashboard federación' : 'Dashboard'}
                 actions={(
@@ -641,6 +731,12 @@ const PagosClubes = () => {
                                     <AlertCircle size={14} /> {atletasDeudorCount} con deuda
                                 </span>
                             </>
+                        )}
+                        {isAvisosTab && (
+                            <span className={`pagos-stat ${avisosPendientesCount > 0 ? 'pagos-stat-debt' : 'pagos-stat-ok'}`}>
+                                <Clock size={14} /> {avisosPendientesCount} pendiente
+                                {avisosPendientesCount === 1 ? '' : 's'}
+                            </span>
                         )}
                         {isRecibosTab && (
                             <span className="pagos-stat pagos-stat-ok">
@@ -716,6 +812,18 @@ const PagosClubes = () => {
                 <button
                     type="button"
                     role="tab"
+                    aria-selected={isAvisosTab}
+                    className={`pagos-tab ${isAvisosTab ? 'pagos-tab-active' : ''}`}
+                    onClick={() => setActiveTab('avisos')}
+                >
+                    <BellRing size={16} /> Avisos de clubes
+                    {avisosPendientesCount > 0 && (
+                        <span className="pagos-tab-badge">{avisosPendientesCount}</span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
                     aria-selected={isRecibosTab}
                     className={`pagos-tab ${isRecibosTab ? 'pagos-tab-active' : ''}`}
                     onClick={() => setActiveTab('recibos')}
@@ -746,12 +854,46 @@ const PagosClubes = () => {
                                     ? 'Buscar club por nombre o sigla...'
                                     : isAtletasTab
                                       ? 'Buscar atleta por nombre, DNI o club...'
-                                      : 'Buscar recibo por club, atleta, referencia o notas...'
+                                      : isAvisosTab
+                                        ? 'Buscar aviso por club, atleta, comprobante o medio de pago...'
+                                        : 'Buscar recibo por club, atleta, referencia o notas...'
                             }
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
+                    {isAvisosTab && (
+                        <div className="pagos-filter-group">
+                            <button
+                                type="button"
+                                className={`pagos-filter-btn ${avisoFilter === 'pendientes' ? 'active' : ''}`}
+                                onClick={() => setAvisoFilter('pendientes')}
+                            >
+                                Pendientes ({avisosPendientesCount})
+                            </button>
+                            <button
+                                type="button"
+                                className={`pagos-filter-btn ${avisoFilter === 'aprobados' ? 'active' : ''}`}
+                                onClick={() => setAvisoFilter('aprobados')}
+                            >
+                                Aprobados
+                            </button>
+                            <button
+                                type="button"
+                                className={`pagos-filter-btn ${avisoFilter === 'rechazados' ? 'active' : ''}`}
+                                onClick={() => setAvisoFilter('rechazados')}
+                            >
+                                Rechazados
+                            </button>
+                            <button
+                                type="button"
+                                className={`pagos-filter-btn ${avisoFilter === 'todos' ? 'active' : ''}`}
+                                onClick={() => setAvisoFilter('todos')}
+                            >
+                                Todos
+                            </button>
+                        </div>
+                    )}
                     {isAtletasTab && (
                         <div className="pagos-filter-group">
                             <button
@@ -831,7 +973,142 @@ const PagosClubes = () => {
                     <div className="pagos-loading">
                         {isClubesTab && 'Cargando clubes...'}
                         {isAtletasTab && 'Cargando atletas...'}
+                        {isAvisosTab && 'Cargando avisos de pago...'}
                         {isRecibosTab && 'Cargando recibos...'}
+                    </div>
+                ) : isAvisosTab ? (
+                    <div className="pagos-avisos-list">
+                        {filteredAvisos.length === 0 ? (
+                            <div className="pagos-empty">
+                                {avisoFilter === 'pendientes'
+                                    ? 'No hay avisos de pago pendientes de corroboración.'
+                                    : 'No se encontraron avisos con los filtros aplicados.'}
+                            </div>
+                        ) : (
+                            filteredAvisos.map((aviso) => {
+                                const estado = Number(aviso.estado ?? 0);
+                                const atletasAviso = Array.isArray(aviso.atletas) ? aviso.atletas : [];
+                                const isBusy = reviewingAviso === aviso.id;
+                                return (
+                                    <div key={aviso.id} className={`aviso-card aviso-estado-${estado}`}>
+                                        <div className="aviso-card-head">
+                                            <div>
+                                                <div className="aviso-card-title">
+                                                    <strong>{aviso.clubNombre}</strong>
+                                                    <span className="aviso-id">Aviso #{aviso.id}</span>
+                                                    <span
+                                                        className={`pagos-badge ${
+                                                            estado === 1
+                                                                ? 'pagos-badge-ok'
+                                                                : estado === 2
+                                                                  ? 'pagos-badge-debt'
+                                                                  : 'pagos-badge-pending'
+                                                        }`}
+                                                    >
+                                                        {aviso.estadoLabel || (estado === 1 ? 'Aprobado' : estado === 2 ? 'Rechazado' : 'Pendiente')}
+                                                    </span>
+                                                </div>
+                                                <div className="aviso-card-meta">
+                                                    Enviado el {formatFecha(aviso.fechaEnvio)} · por {aviso.enviadoPor || 'Club'}
+                                                </div>
+                                            </div>
+                                            <div className="aviso-card-monto">
+                                                <span>Monto informado</span>
+                                                <strong>{formatMonto(aviso.montoInformado)}</strong>
+                                            </div>
+                                        </div>
+
+                                        <div className="aviso-card-details">
+                                            <div>
+                                                <span className="aviso-detail-label">Medio de pago</span>
+                                                <strong>{aviso.medioPago}</strong>
+                                            </div>
+                                            <div>
+                                                <span className="aviso-detail-label">Comprobante / Referencia</span>
+                                                <strong>{aviso.referencia}</strong>
+                                            </div>
+                                            <div>
+                                                <span className="aviso-detail-label">Conceptos incluidos</span>
+                                                <div className="aviso-conceptos">
+                                                    {aviso.incluyeAfiliacionClub && (
+                                                        <span className="aviso-chip aviso-chip-club">
+                                                            Afiliación anual del club
+                                                        </span>
+                                                    )}
+                                                    {atletasAviso.length > 0 && (
+                                                        <span className="aviso-chip aviso-chip-atletas">
+                                                            {atletasAviso.length} atleta{atletasAviso.length === 1 ? '' : 's'}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {atletasAviso.length > 0 && (
+                                            <div className="aviso-atletas-box">
+                                                <span className="aviso-detail-label">
+                                                    Atletas incluidos ({atletasAviso.length})
+                                                </span>
+                                                <div className="aviso-atletas-chips">
+                                                    {atletasAviso.map((a) => (
+                                                        <span key={a.participanteId} className="aviso-atleta-pill">
+                                                            {a.nombreCompleto}
+                                                            {a.documento ? ` · ${a.documento}` : ''}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {aviso.notas && (
+                                            <p className="aviso-notas">
+                                                <strong>Detalle del club:</strong> {aviso.notas}
+                                            </p>
+                                        )}
+
+                                        {estado === 2 && aviso.motivoRechazo && (
+                                            <p className="aviso-rechazo-motivo">
+                                                <strong>Motivo de rechazo:</strong> {aviso.motivoRechazo}
+                                            </p>
+                                        )}
+
+                                        <div className="aviso-card-footer">
+                                            {estado === 0 ? (
+                                                <>
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        icon={XCircle}
+                                                        disabled={isBusy}
+                                                        onClick={() => {
+                                                            setRejectMotivo('');
+                                                            setRejectAvisoModal(aviso);
+                                                        }}
+                                                    >
+                                                        Rechazar
+                                                    </Button>
+                                                    <Button
+                                                        variant="primary"
+                                                        size="sm"
+                                                        icon={Check}
+                                                        isLoading={isBusy}
+                                                        disabled={isBusy}
+                                                        onClick={() => setConfirmApproveAviso(aviso)}
+                                                    >
+                                                        Confirmar y aprobar pago
+                                                    </Button>
+                                                </>
+                                            ) : (
+                                                <span className="aviso-revision-info">
+                                                    Revisado por <strong>{aviso.revisadoPor || 'Admin'}</strong>
+                                                    {aviso.fechaRevision ? ` · ${formatFecha(aviso.fechaRevision)}` : ''}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                );
+                            })
+                        )}
                     </div>
                 ) : isClubesTab ? (
                     <div className="pagos-table-wrap">
@@ -1169,7 +1446,90 @@ const PagosClubes = () => {
                 onSubmit={handleRegistrarPago}
                 paymentType={modalAtleta ? 'AtletaAfiliacion' : 'ClubAfiliacion'}
                 entityName={modalAtleta?.nombrePersona || modalClub?.nombre || ''}
+                defaultMonto={
+                    modalAtleta
+                        ? Number(federacion?.tarifaAtleta ?? federacion?.TarifaAtleta ?? 0)
+                        : Number(federacion?.tarifaClub ?? federacion?.TarifaClub ?? 0)
+                }
             />
+
+            <ConfirmationModal
+                isOpen={Boolean(confirmApproveAviso)}
+                onClose={() => {
+                    if (reviewingAviso) return;
+                    setConfirmApproveAviso(null);
+                }}
+                onConfirm={handleConfirmApproveAviso}
+                title="Confirmar y aprobar pago"
+                message={
+                    confirmApproveAviso
+                        ? `¿Confirmás que recibiste ${formatMonto(confirmApproveAviso.montoInformado)} (${confirmApproveAviso.medioPago}, Ref: ${confirmApproveAviso.referencia}) de ${confirmApproveAviso.clubNombre}? Se actualizará a Pagado ` +
+                          [
+                              confirmApproveAviso.cantidadAtletas > 0
+                                  ? `${confirmApproveAviso.cantidadAtletas} atleta${confirmApproveAviso.cantidadAtletas === 1 ? '' : 's'}`
+                                  : null,
+                              confirmApproveAviso.incluyeAfiliacionClub ? 'la afiliación anual del club' : null,
+                          ]
+                              .filter(Boolean)
+                              .join(' y ') +
+                          ' y se generarán los recibos.'
+                        : ''
+                }
+                confirmText="Sí, aprobar y actualizar estados"
+                type="success"
+                isLoading={Boolean(reviewingAviso)}
+            />
+
+            <Modal
+                isOpen={Boolean(rejectAvisoModal)}
+                onClose={() => {
+                    if (reviewingAviso) return;
+                    setRejectAvisoModal(null);
+                    setRejectMotivo('');
+                }}
+                title={rejectAvisoModal ? `Rechazar aviso #${rejectAvisoModal.id}` : 'Rechazar aviso'}
+                size="small"
+                footer={
+                    <div className="pagos-modal-footer">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            onClick={() => {
+                                setRejectAvisoModal(null);
+                                setRejectMotivo('');
+                            }}
+                            disabled={Boolean(reviewingAviso)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="danger"
+                            onClick={handleConfirmRejectAviso}
+                            isLoading={Boolean(reviewingAviso)}
+                            disabled={Boolean(reviewingAviso) || !rejectMotivo.trim()}
+                        >
+                            Confirmar rechazo
+                        </Button>
+                    </div>
+                }
+            >
+                <div className="pagos-modal-form">
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                        Indicá el motivo (ej. comprobante no acreditado o monto incompleto). Se le enviará un mensaje al club para que pueda revisarlo.
+                    </p>
+                    <label className="pagos-field">
+                        <span>Motivo del rechazo</span>
+                        <textarea
+                            rows={3}
+                            value={rejectMotivo}
+                            onChange={(e) => setRejectMotivo(e.target.value)}
+                            placeholder="Ej. No figura la transferencia en la cuenta bancaria..."
+                            required
+                        />
+                    </label>
+                </div>
+            </Modal>
 
             <ConfirmationModal
                 isOpen={confirmDelete.isOpen}

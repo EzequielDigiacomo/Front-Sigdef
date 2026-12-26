@@ -1,16 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Search, Loader2 } from 'lucide-react';
 import { PARENTESCO_MAP, SEXO_MAP } from '../../../utils/enums';
 import { withFederationScope, getClubId, sameClubId } from '../../../utils/apiHelpers';
 import { validateRequiredFields } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
+import DelegadoAtletaFields, {
+    emptyDelegadoAtletaData,
+    categoriaDesdeFechaNacimiento,
+    mapAtletaResponseToData,
+    buildAtletaPayloadFromDelegado,
+    isAtletaEstadoBaja,
+} from '../../../components/forms/DelegadoAtletaFields';
 import { toUserFacingErrorMessage } from '../../../utils/friendlyError';
 import notify from '../../../services/notify';
 import '../../../styles/CompactForm.css';
@@ -28,6 +35,10 @@ const FIELD_LABELS = {
     direccion: 'Dirección',
     idClub: 'Club',
     idAtleta: 'Atleta',
+    categoria: 'Categoría',
+    estadoPago: 'Estado de pago',
+    fechaVencimientoApto: 'Vencimiento apto médico',
+    montoBeca: 'Monto de beca',
 };
 
 const TutoresForm = () => {
@@ -36,6 +47,14 @@ const TutoresForm = () => {
     const location = useLocation();
     const { user } = useAuth();
     const [loading, setLoading] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const [participanteId, setParticipanteId] = useState(null);
+    const [personaFound, setPersonaFound] = useState(false);
+    const [esAtleta, setEsAtleta] = useState(false);
+    const [alreadyAtleta, setAlreadyAtleta] = useState(false);
+    const [atletaInactivo, setAtletaInactivo] = useState(false);
+    const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
+    const searchTimer = useRef(null);
     const [clubes, setClubes] = useState([]);
     const [atletas, setAtletas] = useState([]);
     const [loadingAtletas, setLoadingAtletas] = useState(false);
@@ -80,7 +99,98 @@ const TutoresForm = () => {
     useEffect(() => {
         loadClubes();
         if (id) loadTutor();
+        return () => {
+            if (searchTimer.current) clearTimeout(searchTimer.current);
+        };
     }, [id, fedId]);
+
+    const loadExistingAtleta = async (pid) => {
+        if (!pid) {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            return;
+        }
+        try {
+            const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
+            if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
+                if (isAtletaEstadoBaja(atletaRes)) {
+                    setAlreadyAtleta(false);
+                    setAtletaInactivo(true);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                } else {
+                    setAlreadyAtleta(true);
+                    setAtletaInactivo(false);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                }
+                return;
+            }
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+        } catch {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+        }
+    };
+
+    const handleToggleEsAtleta = (checked) => {
+        setEsAtleta(checked);
+        if (checked && !atletaData.categoria && formData.fechaNacimiento) {
+            setAtletaData((prev) => ({
+                ...prev,
+                categoria: categoriaDesdeFechaNacimiento(formData.fechaNacimiento),
+            }));
+        }
+    };
+
+    const handleAtletaChange = (name, value) => {
+        setAtletaData((prev) => ({ ...prev, [name]: value }));
+        clearFieldError(name);
+    };
+
+    const buscarPersonaPorDni = async (docOverride, notifyFound = true) => {
+        const rawDoc = typeof docOverride === 'string' ? docOverride : formData.documento;
+        const documento = String(rawDoc ?? '').replace(/\D/g, '').trim();
+        if (documento.length < 7) return null;
+        setSearching(true);
+        try {
+            const persona = await api.get(`/Persona/documento/${encodeURIComponent(documento)}`, {
+                silentErrors: true,
+            });
+            if (!persona) return null;
+            const pid =
+                persona.participanteId ?? persona.ParticipanteId ?? persona.idPersona ?? persona.IdPersona ?? null;
+            const fecha = persona.fechaNacimiento || persona.FechaNacimiento || '';
+            const fechaYmd = fecha ? String(fecha).split('T')[0] : '';
+            setFormData((prev) => ({
+                ...prev,
+                nombre: persona.nombre || persona.Nombre || prev.nombre,
+                apellido: persona.apellido || persona.Apellido || prev.apellido,
+                documento: persona.documento || persona.Documento || documento,
+                fechaNacimiento: fechaYmd || prev.fechaNacimiento,
+                email: persona.email || persona.Email || prev.email,
+                telefono: persona.telefono || persona.Telefono || prev.telefono,
+                direccion: persona.direccion || persona.Direccion || prev.direccion,
+                sexo: persona.sexoId ?? persona.SexoId ?? persona.sexo ?? persona.Sexo ?? prev.sexo ?? 1,
+            }));
+            setParticipanteId(pid);
+            setPersonaFound(Boolean(pid));
+            if (pid) await loadExistingAtleta(pid);
+            if (notifyFound && pid) {
+                notify.info('Persona existente encontrada. Se autocompletaron sus datos.');
+            }
+            return pid;
+        } catch (err) {
+            const msg = String(err?.message || '');
+            if (notifyFound && /no está disponible|no esta disponible/i.test(msg)) {
+                notify.warning(msg);
+            }
+            return null;
+        } finally {
+            setSearching(false);
+        }
+    };
 
     useEffect(() => {
         if (formData.idClub) {
@@ -325,6 +435,10 @@ const TutoresForm = () => {
                 idClub,
                 idAtleta: idAtletaLinked,
             });
+            const pidNum = parseInt(id, 10);
+            setParticipanteId(Number.isFinite(pidNum) ? pidNum : null);
+            setPersonaFound(true);
+            if (Number.isFinite(pidNum)) await loadExistingAtleta(pidNum);
         } catch (error) {
             console.error('Error cargando tutor:', error);
             notify.error('No se pudieron cargar los datos del tutor.');
@@ -339,6 +453,25 @@ const TutoresForm = () => {
             ...(name === 'idClub' ? { idAtleta: '' } : {}),
         }));
         clearFieldError(name);
+
+        if (name === 'fechaNacimiento') {
+            const autoCat = categoriaDesdeFechaNacimiento(value);
+            if (autoCat) {
+                setAtletaData((prev) => ({ ...prev, categoria: autoCat }));
+            }
+        }
+
+        if (name === 'documento' && !id) {
+            setPersonaFound(false);
+            setParticipanteId(null);
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            if (searchTimer.current) clearTimeout(searchTimer.current);
+            const digits = String(value || '').replace(/\D/g, '');
+            if (digits.length >= 7) {
+                searchTimer.current = setTimeout(() => buscarPersonaPorDni(digits, false), 450);
+            }
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -352,6 +485,9 @@ const TutoresForm = () => {
             sexo: 'Seleccioná el sexo.',
             tipoTutor: 'Seleccioná el tipo / parentesco.',
         });
+        if (!alreadyAtleta && esAtleta && !formData.fechaNacimiento) {
+            clientErrors.fechaNacimiento = 'La fecha de nacimiento es obligatoria si el tutor también es atleta.';
+        }
         if (Object.keys(clientErrors).length) {
             applyErrors(clientErrors);
             return;
@@ -377,7 +513,7 @@ const TutoresForm = () => {
 
             const tipoTutorLabel = PARENTESCO_MAP[formData.tipoTutor] || 'Padre';
 
-            let idPersona = id ? parseInt(id, 10) : null;
+            let idPersona = id ? parseInt(id, 10) : participanteId;
 
             if (id) {
                 await api.put(`/Persona/${id}`, personaPayload);
@@ -388,19 +524,75 @@ const TutoresForm = () => {
                     TipoTutor: tipoTutorLabel,
                 });
             } else {
-                const personaResponse = await api.post('/Persona', personaPayload);
-                idPersona =
-                    personaResponse.participanteId ||
-                    personaResponse.ParticipanteId ||
-                    personaResponse.IdPersona ||
-                    personaResponse.idPersona;
+                if (!idPersona) {
+                    try {
+                        const existing = await api.get(
+                            `/Persona/documento/${encodeURIComponent(formData.documento)}`,
+                            { silentErrors: true }
+                        );
+                        idPersona =
+                            existing?.participanteId ??
+                            existing?.ParticipanteId ??
+                            existing?.idPersona ??
+                            existing?.IdPersona ??
+                            null;
+                    } catch (searchError) {
+                        const msg = String(searchError?.message || searchError?.rawMessage || '');
+                        if (/no está disponible|privilegiad|administrador/i.test(msg) || searchError?.status === 403) {
+                            throw searchError;
+                        }
+                    }
+                }
 
-                await api.post('/Tutor', {
-                    participanteId: idPersona,
-                    ParticipanteId: idPersona,
-                    tipoTutor: tipoTutorLabel,
-                    TipoTutor: tipoTutorLabel,
-                });
+                if (idPersona) {
+                    await api.put(`/Persona/${idPersona}`, personaPayload).catch(() => {});
+                    let yaEsTutor = false;
+                    try {
+                        await api.get(`/Tutor/${idPersona}`, { silentErrors: true });
+                        yaEsTutor = true;
+                    } catch {
+                        yaEsTutor = false;
+                    }
+
+                    const tutorBody = {
+                        participanteId: idPersona,
+                        ParticipanteId: idPersona,
+                        tipoTutor: tipoTutorLabel,
+                        TipoTutor: tipoTutorLabel,
+                    };
+                    if (yaEsTutor) {
+                        await api.put(`/Tutor/${idPersona}`, tutorBody);
+                    } else {
+                        await api.post('/Tutor', tutorBody);
+                    }
+                } else {
+                    const personaResponse = await api.post('/Persona', personaPayload);
+                    idPersona =
+                        personaResponse.participanteId ||
+                        personaResponse.ParticipanteId ||
+                        personaResponse.IdPersona ||
+                        personaResponse.idPersona;
+
+                    await api.post('/Tutor', {
+                        participanteId: idPersona,
+                        ParticipanteId: idPersona,
+                        tipoTutor: tipoTutorLabel,
+                        TipoTutor: tipoTutorLabel,
+                    });
+                }
+            }
+
+            if (!alreadyAtleta && esAtleta && idPersona) {
+                const effectiveFedId = fedId || user?.idFederacion || null;
+                await api.post(
+                    '/Atleta',
+                    buildAtletaPayloadFromDelegado({
+                        participanteId: idPersona,
+                        idClub: formData.idClub || null,
+                        idFederacion: effectiveFedId,
+                        atletaData,
+                    })
+                );
             }
 
             if (
@@ -504,17 +696,39 @@ const TutoresForm = () => {
                         </div>
                         <div className="form-group">
                             <label>Documento *</label>
-                            <input
-                                name="documento"
-                                value={formData.documento}
-                                onChange={handleChange}
-                                className={`form-input ${fieldErrors.documento ? 'error' : ''}`}
-                                aria-invalid={!!fieldErrors.documento}
-                            />
+                            <div className="form-inline">
+                                <input
+                                    name="documento"
+                                    value={formData.documento}
+                                    onChange={handleChange}
+                                    onBlur={() => {
+                                        if (!id && !personaFound) buscarPersonaPorDni(formData.documento, false);
+                                    }}
+                                    className={`form-input ${fieldErrors.documento ? 'error' : ''}`}
+                                    aria-invalid={!!fieldErrors.documento}
+                                />
+                                {!id && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => buscarPersonaPorDni(formData.documento, true)}
+                                        title="Buscar persona por DNI"
+                                        disabled={searching}
+                                    >
+                                        {searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />}
+                                    </Button>
+                                )}
+                            </div>
                             <FieldError message={fieldErrors.documento} />
+                            {personaFound && !id && !fieldErrors.documento && (
+                                <small className="form-hint" style={{ color: 'var(--primary, #3b82f6)' }}>
+                                    Persona existente encontrada (puede ser atleta, delegado y también tutor).
+                                </small>
+                            )}
                         </div>
                         <div className="form-group">
-                            <label>Fecha Nacimiento</label>
+                            <label>Fecha Nacimiento {!alreadyAtleta && esAtleta ? '*' : ''}</label>
                             <input
                                 type="date"
                                 name="fechaNacimiento"
@@ -712,6 +926,29 @@ const TutoresForm = () => {
                                 </>
                             )}
                         </div>
+
+                        <DelegadoAtletaFields
+                            esAtleta={esAtleta}
+                            onToggleEsAtleta={handleToggleEsAtleta}
+                            atletaData={atletaData}
+                            onChangeAtleta={handleAtletaChange}
+                            fieldErrors={fieldErrors}
+                            idPrefix="fed-tut"
+                            fedId={fedId}
+                            alreadyAtleta={alreadyAtleta}
+                            atletaInactivo={atletaInactivo}
+                            onOpenAtleta={
+                                participanteId
+                                    ? () =>
+                                          navigate(
+                                              fedId
+                                                  ? `/superadmin/federacion/${fedId}/atletas/editar/${participanteId}`
+                                                  : `/dashboard/atletas/editar/${participanteId}`
+                                          )
+                                    : null
+                            }
+                            roleLabel="tutor"
+                        />
                     </div>
 
                     <div className="form-actions">

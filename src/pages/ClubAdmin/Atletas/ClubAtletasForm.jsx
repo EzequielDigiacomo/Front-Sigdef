@@ -6,7 +6,7 @@ import { trackFormOutcome } from '../../../services/auditClient';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
-import { ArrowLeft, Save, CheckCircle, XCircle, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Save, CheckCircle, XCircle, Loader2, AlertCircle, UserX } from 'lucide-react';
 import { CATEGORIA_MAP, PARENTESCO_MAP } from '../../../utils/enums';
 import { getCategoryByAge } from '../../../utils/categoryConfig';
 import { validateRequiredFields, mapApiFieldErrorsWithTutor } from '../../../utils/formFieldErrors';
@@ -83,6 +83,9 @@ const ClubAtletasForm = () => {
     });
 
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
+    const [atletaRolesMeta, setAtletaRolesMeta] = useState({ esDelegado: false, esTutor: false, dadoDeBaja: false });
+    const [showDejarAtletaModal, setShowDejarAtletaModal] = useState(false);
+    const [bajandoRolAtleta, setBajandoRolAtleta] = useState(false);
 
     const [modalConfig, setModalConfig] = useState({
         isOpen: false,
@@ -223,6 +226,12 @@ const ClubAtletasForm = () => {
                 estadoPago: data.estadoPago ?? data.EstadoPago ?? 0,
                 perteneceSeleccion: data.perteneceSeleccion ?? data.PerteneceSeleccion ?? false,
                 sexo: sexo || 1,
+            });
+            const estadoFichaje = Number(data.estadoFichaje ?? data.EstadoFichaje ?? 0);
+            setAtletaRolesMeta({
+                esDelegado: Boolean(data.esDelegado ?? data.EsDelegado),
+                esTutor: Boolean(data.esTutor ?? data.EsTutor),
+                dadoDeBaja: Boolean(data.dadoDeBaja ?? data.DadoDeBaja) || estadoFichaje === 4,
             });
 
             if (athleteId) {
@@ -501,16 +510,68 @@ const ClubAtletasForm = () => {
         }
     };
 
+    const puedeDejarDeSerAtleta = Boolean(id) && (atletaRolesMeta.esDelegado || atletaRolesMeta.esTutor) && !atletaRolesMeta.dadoDeBaja;
+    const rolesOtrosTexto = [atletaRolesMeta.esDelegado ? 'Delegado' : null, atletaRolesMeta.esTutor ? 'Tutor' : null]
+        .filter(Boolean)
+        .join(' y ');
+
+    const handleConfirmDejarAtleta = async () => {
+        if (!id) return;
+        setBajandoRolAtleta(true);
+        try {
+            const res = await api.post(`/Atleta/${id}/dejar-de-ser-atleta`, {});
+            setShowDejarAtletaModal(false);
+            setModalConfig({
+                isOpen: true,
+                title: 'Rol de atleta actualizado',
+                message: res?.message || 'Se actualizó el perfil de atleta correctamente.',
+                type: 'success',
+                shouldNavigate: true,
+            });
+        } catch (error) {
+            setShowDejarAtletaModal(false);
+            const body = error?.body || {};
+            setModalConfig({
+                isOpen: true,
+                title: 'No se puede dar de baja',
+                message: body.error || error?.message || 'No se pudo procesar la solicitud.',
+                type: 'danger',
+                shouldNavigate: false,
+            });
+        } finally {
+            setBajandoRolAtleta(false);
+        }
+    };
+
     return (
         <div className="page-container compact-form">
-            <div className="page-header">
+            <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                     <Button variant="ghost" size="sm" onClick={() => navigate('/club/atletas')}>
                         <ArrowLeft size={18} />
                     </Button>
                     <h2 className="page-title">{id ? 'Editar Atleta' : 'Nuevo Atleta'}</h2>
                 </div>
+                {puedeDejarDeSerAtleta && (
+                    <Button
+                        type="button"
+                        variant="danger"
+                        size="sm"
+                        icon={UserX}
+                        onClick={() => setShowDejarAtletaModal(true)}
+                    >
+                        Dejar de ser atleta
+                    </Button>
+                )}
             </div>
+            {id && atletaRolesMeta.dadoDeBaja && (
+                <Card className="compact-form-card" style={{ marginBottom: '0.75rem', borderColor: 'rgba(239, 68, 68, 0.4)', background: 'rgba(239, 68, 68, 0.08)' }}>
+                    <p style={{ margin: 0, color: '#fca5a5', fontSize: '0.86rem' }}>
+                        <strong>Atleta dado de baja:</strong> esta persona ya no figura como atleta activo y se conserva solo por su historial en eventos pasados.
+                        {rolesOtrosTexto ? ` Sigue activo como ${rolesOtrosTexto}.` : ''}
+                    </p>
+                </Card>
+            )}
             <Card className="compact-form-card">
                 <form onSubmit={handleSubmit} noValidate>
                     {hasFieldErrors && (
@@ -747,6 +808,18 @@ const ClubAtletasForm = () => {
                 confirmText={modalConfig.type === 'danger' ? 'Entendido' : 'Aceptar'}
                 showCancel={false}
                 type={modalConfig.type}
+            />
+
+            <ConfirmationModal
+                isOpen={showDejarAtletaModal}
+                onClose={() => !bajandoRolAtleta && setShowDejarAtletaModal(false)}
+                onConfirm={handleConfirmDejarAtleta}
+                title="Dejar de ser atleta"
+                message={`¿Confirmás que esta persona deje de ser atleta? Seguirá activa como ${rolesOtrosTexto || 'Delegado / Tutor'}. Si está inscripta en un evento que aún no se realizó, la solicitud será rechazada. Si participó en eventos pasados, quedará marcada como "Dado de baja" para conservar su historial; si nunca estuvo inscripta, dejará de aparecer en la grilla de atletas.`}
+                confirmText="Confirmar baja de atleta"
+                cancelText="Cancelar"
+                type="warning"
+                isLoading={bajandoRolAtleta}
             />
         </div>
     );

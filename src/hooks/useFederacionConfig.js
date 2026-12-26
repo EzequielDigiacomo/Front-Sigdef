@@ -10,14 +10,23 @@ const normalizeLabel = (value, fallback) => {
     return trimmed || fallback;
 };
 
+const normalizeTarifa = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? n : 0;
+};
+
 const extractConfig = (data) => ({
     nombreBeca1: normalizeLabel(data?.nombreBeca1 ?? data?.NombreBeca1, DEFAULT_BECA_1),
     nombreBeca2: normalizeLabel(data?.nombreBeca2 ?? data?.NombreBeca2, DEFAULT_BECA_2),
+    tarifaAtleta: normalizeTarifa(data?.tarifaAtleta ?? data?.TarifaAtleta),
+    tarifaClub: normalizeTarifa(data?.tarifaClub ?? data?.TarifaClub),
 });
 
 const DEFAULT_CONFIG = {
     nombreBeca1: DEFAULT_BECA_1,
     nombreBeca2: DEFAULT_BECA_2,
+    tarifaAtleta: 0,
+    tarifaClub: 0,
 };
 
 // Cache en memoria por idFederacion (clave 'default' si no se especifica)

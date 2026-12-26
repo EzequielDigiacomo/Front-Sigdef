@@ -5,7 +5,7 @@ import { useAuth } from '../../../context/AuthContext';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import PageHeader from '../../../components/common/PageHeader';
-import { Shield, MapPin, Phone, Mail, CreditCard, Edit, Check, X, Building, User, Award } from 'lucide-react';
+import { Shield, MapPin, Phone, Mail, CreditCard, Edit, Check, X, Building, User, Award, DollarSign } from 'lucide-react';
 import notify from '../../../services/notify';
 import {
     DEFAULT_BECA_1,
@@ -17,6 +17,17 @@ import './FederacionDetalles.css';
 const display = (value, fallback = '—') => {
     if (value == null || String(value).trim() === '') return fallback;
     return value;
+};
+
+const formatTarifa = (value) => {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num <= 0) return 'Sin definir ($0)';
+    return new Intl.NumberFormat('es-AR', {
+        style: 'currency',
+        currency: 'ARS',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+    }).format(num);
 };
 
 const FieldRow = ({ icon: Icon, label, value }) => (
@@ -51,6 +62,8 @@ const FederacionDetalles = () => {
         emailCobro: '',
         nombreBeca1: DEFAULT_BECA_1,
         nombreBeca2: DEFAULT_BECA_2,
+        tarifaAtleta: '',
+        tarifaClub: '',
     });
 
     useEffect(() => {
@@ -95,6 +108,8 @@ const FederacionDetalles = () => {
                     emailCobro: data.emailCobro || '',
                     nombreBeca1: data.nombreBeca1 || data.NombreBeca1 || DEFAULT_BECA_1,
                     nombreBeca2: data.nombreBeca2 || data.NombreBeca2 || DEFAULT_BECA_2,
+                    tarifaAtleta: String(data.tarifaAtleta ?? data.TarifaAtleta ?? 0),
+                    tarifaClub: String(data.tarifaClub ?? data.TarifaClub ?? 0),
                 });
                 const resolvedId = effectiveFedId || data.id || data.idFederacion;
                 updateFederacionConfigCache(resolvedId, data);
@@ -115,15 +130,23 @@ const FederacionDetalles = () => {
         if (e) e.preventDefault();
         setSaving(true);
         try {
+            const parsedTarifaAtleta = Math.max(0, parseFloat(formData.tarifaAtleta) || 0);
+            const parsedTarifaClub = Math.max(0, parseFloat(formData.tarifaClub) || 0);
             const payload = {
                 ...formData,
                 nombreBeca1: String(formData.nombreBeca1 || '').trim() || DEFAULT_BECA_1,
                 nombreBeca2: String(formData.nombreBeca2 || '').trim() || DEFAULT_BECA_2,
+                tarifaAtleta: parsedTarifaAtleta,
+                tarifaClub: parsedTarifaClub,
             };
             const targetFedId = effectiveFedId || federacion.id || federacion.idFederacion;
             await api.put(`/Federaciones/${targetFedId}`, payload);
             setFederacion((prev) => ({ ...prev, ...payload }));
-            setFormData(payload);
+            setFormData({
+                ...payload,
+                tarifaAtleta: String(parsedTarifaAtleta),
+                tarifaClub: String(parsedTarifaClub),
+            });
             updateFederacionConfigCache(targetFedId, payload);
             setIsEditing(false);
             notify.success('Configuración de la federación guardada.');
@@ -149,6 +172,8 @@ const FederacionDetalles = () => {
             emailCobro: federacion.emailCobro || '',
             nombreBeca1: federacion.nombreBeca1 || federacion.NombreBeca1 || DEFAULT_BECA_1,
             nombreBeca2: federacion.nombreBeca2 || federacion.NombreBeca2 || DEFAULT_BECA_2,
+            tarifaAtleta: String(federacion.tarifaAtleta ?? federacion.TarifaAtleta ?? 0),
+            tarifaClub: String(federacion.tarifaClub ?? federacion.TarifaClub ?? 0),
         });
         setIsEditing(false);
     };
@@ -361,6 +386,47 @@ const FederacionDetalles = () => {
                                     </div>
                                 </div>
                             </section>
+
+                            <section>
+                                <h3 className="fed-section-title">Tarifas</h3>
+                                <p className="fed-section-hint">
+                                    Definí el arancel de fichaje por atleta y la afiliación anual de cada club. Se muestran a los clubes en su módulo de Pagos y se precargan al registrar cobros.
+                                </p>
+                                <div className="fed-form-grid">
+                                    <div className="form-group">
+                                        <label>Tarifa x atleta ($)</label>
+                                        <input
+                                            type="number"
+                                            name="tarifaAtleta"
+                                            className="form-input"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0"
+                                            value={formData.tarifaAtleta}
+                                            onChange={handleInputChange}
+                                        />
+                                        <span className="fed-field-preview">
+                                            Vista: <strong>{formatTarifa(formData.tarifaAtleta)}</strong>
+                                        </span>
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Afiliación club ($)</label>
+                                        <input
+                                            type="number"
+                                            name="tarifaClub"
+                                            className="form-input"
+                                            min="0"
+                                            step="0.01"
+                                            placeholder="0"
+                                            value={formData.tarifaClub}
+                                            onChange={handleInputChange}
+                                        />
+                                        <span className="fed-field-preview">
+                                            Vista: <strong>{formatTarifa(formData.tarifaClub)}</strong>
+                                        </span>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     </form>
                 ) : (
@@ -409,6 +475,22 @@ const FederacionDetalles = () => {
                                         icon={Award}
                                         label="Etiqueta Beca 2"
                                         value={`Becado ${federacion.nombreBeca2 || federacion.NombreBeca2 || DEFAULT_BECA_2}`}
+                                    />
+                                </div>
+                            </section>
+
+                            <section className="fed-grid-span">
+                                <h3 className="fed-section-title">Tarifas</h3>
+                                <div className="fed-fields fed-fields--two-col">
+                                    <FieldRow
+                                        icon={DollarSign}
+                                        label="Tarifa x atleta"
+                                        value={formatTarifa(federacion.tarifaAtleta ?? federacion.TarifaAtleta)}
+                                    />
+                                    <FieldRow
+                                        icon={DollarSign}
+                                        label="Afiliación club"
+                                        value={formatTarifa(federacion.tarifaClub ?? federacion.TarifaClub)}
                                     />
                                 </div>
                             </section>

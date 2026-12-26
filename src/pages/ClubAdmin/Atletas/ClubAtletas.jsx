@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import { useNavigate } from 'react-router-dom';
-import { Users, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, Award, Eye, FileText, CheckCircle2, RotateCcw, UserMinus } from 'lucide-react';
+import { Users, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, Award, Eye, FileText, CheckCircle2, RotateCcw, UserMinus, UserX } from 'lucide-react';
 import Button from '../../../components/common/Button';
 import Card from '../../../components/common/Card';
 import FormField from '../../../components/forms/FormField';
@@ -51,6 +51,7 @@ const ClubAtletas = () => {
     const [atletas, setAtletas] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
+    const [showDadosDeBaja, setShowDadosDeBaja] = useState(false);
     const [currentPage, setCurrentPage] = useState(1);
     const [selectedAtleta, setSelectedAtleta] = useState(null);
     const [atletaDetails, setAtletaDetails] = useState(null);
@@ -60,6 +61,8 @@ const ClubAtletas = () => {
     const [atletaToDelete, setAtletaToDelete] = useState(null);
     const [showLiberarModal, setShowLiberarModal] = useState(false);
     const [liberando, setLiberando] = useState(false);
+    const [showDejarAtletaModal, setShowDejarAtletaModal] = useState(false);
+    const [bajandoRolAtleta, setBajandoRolAtleta] = useState(false);
     const [feedbackModal, setFeedbackModal] = useState({ isOpen: false, title: '', message: '', type: 'info' });
 
     // Documentation State
@@ -84,7 +87,7 @@ const ClubAtletas = () => {
             setLoading(true);
             let data = [];
             try {
-                data = await api.get(`/Atleta/club/${clubId}`, { silentErrors: true });
+                data = await api.get(`/Atleta/club/${clubId}?incluirDadosDeBaja=true`, { silentErrors: true });
             } catch (e1) {
                 data = [];
             }
@@ -101,7 +104,7 @@ const ClubAtletas = () => {
                 );
 
             if (needsEnrichment) {
-                const all = await api.get('/Atleta').catch(() => []);
+                const all = await api.get('/Atleta?incluirDadosDeBaja=true').catch(() => []);
                 data = (Array.isArray(all) ? all : []).filter((a) => sameClubId(a, clubId));
             } else {
                 data = (data || []).filter((a) => {
@@ -141,6 +144,8 @@ const ClubAtletas = () => {
                             ? Number(edadRaw)
                             : calcEdad(fechaNacimiento);
                     const idNum = Number(athleteId);
+                    const estadoFichaje = Number(atleta.estadoFichaje ?? atleta.EstadoFichaje ?? 0);
+                    const dadoDeBaja = Boolean(atleta.dadoDeBaja ?? atleta.DadoDeBaja) || estadoFichaje === 4;
 
                     return {
                         ...atleta,
@@ -153,6 +158,11 @@ const ClubAtletas = () => {
                         categoria: atleta.categoria ?? atleta.Categoria ?? null,
                         categoriaId: atleta.categoriaId ?? atleta.CategoriaId ?? null,
                         categoriaNombre: atleta.categoriaNombre ?? atleta.CategoriaNombre ?? null,
+                        estadoFichaje,
+                        dadoDeBaja,
+                        esDelegado: Boolean(atleta.esDelegado ?? atleta.EsDelegado),
+                        esTutor: Boolean(atleta.esTutor ?? atleta.EsTutor),
+                        esEntrenador: Boolean(atleta.esEntrenador ?? atleta.EsEntrenador),
                         fechaNacimiento,
                         edad,
                         tieneTutor:
@@ -439,6 +449,44 @@ const ClubAtletas = () => {
         }
     };
 
+    const handleDejarAtletaClick = () => {
+        if (!atletaDetails) return;
+        setShowDejarAtletaModal(true);
+    };
+
+    const handleConfirmDejarAtleta = async () => {
+        if (!atletaDetails) return;
+        const id = getParticipanteId(atletaDetails);
+        if (!id) return;
+        setBajandoRolAtleta(true);
+        try {
+            const res = await api.post(`/Atleta/${id}/dejar-de-ser-atleta`, {});
+            setShowDejarAtletaModal(false);
+            handleCloseModal();
+            const clubId = getClubId(user);
+            if (clubId) await fetchAtletas(clubId);
+            setFeedbackModal({
+                isOpen: true,
+                title: 'Rol de atleta actualizado',
+                message: res?.message || 'Se actualizó el perfil de atleta correctamente.',
+                type: 'success',
+                showCancel: false,
+            });
+        } catch (error) {
+            setShowDejarAtletaModal(false);
+            const body = error?.body || {};
+            setFeedbackModal({
+                isOpen: true,
+                title: 'No se puede dar de baja',
+                message: body.error || error?.message || 'No se pudo procesar la solicitud.',
+                type: 'danger',
+                showCancel: false,
+            });
+        } finally {
+            setBajandoRolAtleta(false);
+        }
+    };
+
     const handleCardClick = async (atleta) => {
         setSelectedAtleta(atleta);
         setShowModal(true);
@@ -549,18 +597,25 @@ const ClubAtletas = () => {
         return formatCategoria({ categoria: atletaOrCategoria });
     };
 
+    const dadosDeBajaCount = useMemo(
+        () => atletas.filter((a) => a.dadoDeBaja).length,
+        [atletas]
+    );
+
     const filteredAtletas = useMemo(
         () =>
-            atletas.filter((atleta) =>
-                matchesSearch(
-                    searchTerm,
-                    atleta.nombrePersona,
-                    atleta.documento,
-                    atleta.categoriaNombre,
-                    formatCategoria(atleta),
-                )
-            ),
-        [atletas, searchTerm]
+            atletas
+                .filter((atleta) => (showDadosDeBaja ? true : !atleta.dadoDeBaja))
+                .filter((atleta) =>
+                    matchesSearch(
+                        searchTerm,
+                        atleta.nombrePersona,
+                        atleta.documento,
+                        atleta.categoriaNombre,
+                        formatCategoria(atleta),
+                    )
+                ),
+        [atletas, searchTerm, showDadosDeBaja]
     );
 
     const totalPages = Math.max(1, Math.ceil(filteredAtletas.length / PAGE_SIZE));
@@ -576,7 +631,7 @@ const ClubAtletas = () => {
 
     useEffect(() => {
         setCurrentPage(1);
-    }, [searchTerm]);
+    }, [searchTerm, showDadosDeBaja]);
 
     if (loading) return <div className="loading-container"><div className="spinner"></div></div>;
 
@@ -597,8 +652,31 @@ const ClubAtletas = () => {
             </div>
 
             <Card>
-                <div className="filters-bar">
-                    <FormField icon={Search} placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} variant="dark-focused" />
+                <div className="filters-bar" style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                    <div style={{ flex: 1, minWidth: '220px' }}>
+                        <FormField icon={Search} placeholder="Buscar..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} variant="dark-focused" />
+                    </div>
+                    {dadosDeBajaCount > 0 && (
+                        <label
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '0.45rem',
+                                fontSize: '0.84rem',
+                                color: 'var(--text-secondary)',
+                                cursor: 'pointer',
+                                whiteSpace: 'nowrap',
+                                userSelect: 'none',
+                            }}
+                        >
+                            <input
+                                type="checkbox"
+                                checked={showDadosDeBaja}
+                                onChange={(e) => setShowDadosDeBaja(e.target.checked)}
+                            />
+                            Mostrar dados de baja ({dadosDeBajaCount})
+                        </label>
+                    )}
                 </div>
 
                 {isNative ? (
@@ -611,7 +689,11 @@ const ClubAtletas = () => {
                                     key={atleta.idPersona}
                                     title={atleta.nombrePersona}
                                     subtitle={atleta.documento}
-                                    badge={renderEstadoPagoCell(atleta)}
+                                    badge={
+                                        atleta.dadoDeBaja
+                                            ? <span className="badge badge-danger">Dado de baja</span>
+                                            : renderEstadoPagoCell(atleta)
+                                    }
                                     details={[
                                         { label: 'Categoría', value: formatCategoria(atleta) },
                                         {
@@ -668,7 +750,18 @@ const ClubAtletas = () => {
                 ) : (
                     <DataTable
                         columns={[
-                            { key: 'nombrePersona', label: 'Nombre' },
+                            {
+                                key: 'nombrePersona',
+                                label: 'Nombre',
+                                render: (_value, row) => (
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', opacity: row.dadoDeBaja ? 0.72 : 1 }}>
+                                        <span>{row.nombrePersona}</span>
+                                        {row.dadoDeBaja && (
+                                            <span className="badge badge-sm badge-danger">Dado de baja</span>
+                                        )}
+                                    </div>
+                                ),
+                            },
                             { key: 'documento', label: 'DNI' },
                             { key: 'categoria', label: 'Categoría', render: (_value, row) => formatCategoria(row) },
                             {
@@ -983,6 +1076,30 @@ const ClubAtletas = () => {
                             )}
                         </div>
 
+                        {(atletaDetails.esDelegado || atletaDetails.esTutor) && !atletaDetails.dadoDeBaja && (
+                            <div className="detail-section">
+                                <h4><UserX size={18} /> Dejar de ser atleta</h4>
+                                <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: 0 }}>
+                                    Esta persona también tiene rol de{' '}
+                                    <strong>
+                                        {[atletaDetails.esDelegado ? 'Delegado' : null, atletaDetails.esTutor ? 'Tutor' : null]
+                                            .filter(Boolean)
+                                            .join(' y ')}
+                                    </strong>
+                                    . Si deja de competir, conservará ese rol. Si tiene eventos futuros pendientes la solicitud será rechazada; si tuvo eventos pasados quedará como "Dado de baja" para conservar su historial.
+                                </p>
+                                <Button
+                                    variant="danger"
+                                    size="sm"
+                                    icon={UserX}
+                                    onClick={handleDejarAtletaClick}
+                                    style={{ width: '100%' }}
+                                >
+                                    Dejar de ser atleta
+                                </Button>
+                            </div>
+                        )}
+
                         <div className="detail-section">
                             <h4><UserMinus size={18} /> Baja del club</h4>
                             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginTop: 0 }}>
@@ -1085,6 +1202,18 @@ const ClubAtletas = () => {
                 cancelText="Cancelar"
                 type="danger"
                 isLoading={liberando}
+            />
+
+            <ConfirmationModal
+                isOpen={showDejarAtletaModal}
+                onClose={() => !bajandoRolAtleta && setShowDejarAtletaModal(false)}
+                onConfirm={handleConfirmDejarAtleta}
+                title="Dejar de ser atleta"
+                message={`¿Confirmás que ${atletaDetails?.nombrePersona || 'esta persona'} deje de ser atleta? Conservará su rol de ${[atletaDetails?.esDelegado ? 'Delegado' : null, atletaDetails?.esTutor ? 'Tutor' : null].filter(Boolean).join(' y ') || 'Delegado / Tutor'}. Si está inscripto en un evento pendiente, la solicitud se negará hasta que finalice.`}
+                confirmText="Confirmar baja de atleta"
+                cancelText="Cancelar"
+                type="warning"
+                isLoading={bajandoRolAtleta}
             />
 
              <ConfirmationModal

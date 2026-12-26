@@ -107,6 +107,10 @@ const ClubDelegados = () => {
         try {
             // Auth no tiene DELETE; el endpoint canónico es /Usuario/{id}
             await api.delete(`/Usuario/${id}`);
+            const pid = delegadoToDelete.participanteId || delegadoToDelete.ParticipanteId || null;
+            if (pid) {
+                await api.delete(`/DelegadoClub/${pid}`, { silentErrors: true }).catch(() => {});
+            }
             setDelegados((prev) =>
                 prev.filter((d) => String(d.id || d.idPersona || d.IdPersona) !== String(id))
             );
@@ -216,7 +220,7 @@ const ClubDelegados = () => {
                 }}
                 onConfirm={handleConfirmDelete}
                 title="Eliminar Delegado"
-                message={`¿Estás seguro de que deseas eliminar a ${delegadoToDelete?.nombrePersona || 'este delegado'}? Esta acción no se puede deshacer.`}
+                message={`¿Estás seguro de que deseas eliminar a ${delegadoToDelete?.nombrePersona || 'este delegado'} como delegado? Si también está registrado como atleta, su ficha deportiva se conservará intacta.`}
                 confirmText="Eliminar"
                 cancelText="Cancelar"
                 type="danger"

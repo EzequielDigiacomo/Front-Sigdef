@@ -23,6 +23,7 @@ import DelegadoAtletaFields, {
     categoriaDesdeFechaNacimiento,
     mapAtletaResponseToData,
     buildAtletaPayloadFromDelegado,
+    isAtletaEstadoBaja,
 } from '../../../components/forms/DelegadoAtletaFields';
 import {
     mapPersonaToDelegadoForm,
@@ -84,6 +85,8 @@ const ClubDelegadosForm = () => {
     const [personaFound, setPersonaFound] = useState(false);
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
     const [esAtleta, setEsAtleta] = useState(false);
+    const [alreadyAtleta, setAlreadyAtleta] = useState(false);
+    const [atletaInactivo, setAtletaInactivo] = useState(false);
     const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
     const searchTimer = useRef(null);
     const {
@@ -108,15 +111,32 @@ const ClubDelegadosForm = () => {
     };
 
     const loadExistingAtleta = async (pid) => {
-        if (!pid) return;
+        if (!pid) {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            return;
+        }
         try {
             const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
             if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
-                setEsAtleta(true);
-                setAtletaData(mapAtletaResponseToData(atletaRes));
+                if (isAtletaEstadoBaja(atletaRes)) {
+                    setAlreadyAtleta(false);
+                    setAtletaInactivo(true);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                } else {
+                    setAlreadyAtleta(true);
+                    setAtletaInactivo(false);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                }
+                return;
             }
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
         } catch {
-            /* la persona aún no tiene ficha de atleta */
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
         }
     };
 
@@ -229,6 +249,8 @@ const ClubDelegadosForm = () => {
         if (name === 'documento' && !id) {
             setPersonaFound(false);
             setParticipanteId(null);
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
             if (searchTimer.current) clearTimeout(searchTimer.current);
             const digits = String(value || '').replace(/\D/g, '');
             if (digits.length >= 7) {
@@ -374,6 +396,7 @@ const ClubDelegadosForm = () => {
                 await api.post('/Auth/register', userPayload);
             }
 
+            const shouldCreateAtleta = !alreadyAtleta && esAtleta && Boolean(pid);
             if (pid) {
                 await api.post('/DelegadoClub', {
                     participanteId: pid,
@@ -386,7 +409,7 @@ const ClubDelegadosForm = () => {
                     IdClub: parseInt(clubId, 10),
                 }).catch(() => {});
 
-                if (esAtleta) {
+                if (shouldCreateAtleta) {
                     await api.post(
                         '/Atleta',
                         buildAtletaPayloadFromDelegado({
@@ -402,8 +425,10 @@ const ClubDelegadosForm = () => {
             const photosNote = pid
                 ? formatPhotosUploadNote(await uploadPendingAtletaPhotos(pid, pendingPhotos))
                 : '';
-            const okMsg = `${esAtleta
-                ? 'Delegado y perfil de atleta guardados correctamente. La ficha de atleta quedará sujeta a revisión federativa si es nueva.'
+            const okMsg = `${shouldCreateAtleta
+                ? (atletaInactivo
+                    ? 'Delegado guardado y perfil de atleta reactivado. Quedará sujeto a revisión federativa.'
+                    : 'Delegado y perfil de atleta guardados correctamente. La ficha de atleta quedará sujeta a revisión federativa si es nueva.')
                 : (personaFound
                     ? 'Delegado guardado. La persona puede ser atleta, entrenador y delegado a la vez.'
                     : 'Delegado guardado correctamente.')}${photosNote}`;
@@ -542,6 +567,14 @@ const ClubDelegadosForm = () => {
                             onChangeAtleta={handleAtletaChange}
                             fieldErrors={fieldErrors}
                             idPrefix="club-del"
+                            alreadyAtleta={alreadyAtleta}
+                            atletaInactivo={atletaInactivo}
+                            onOpenAtleta={
+                                participanteId
+                                    ? () => navigate(`/club/atletas/editar/${participanteId}`)
+                                    : null
+                            }
+                            roleLabel="delegado"
                         />
                     </div>
 

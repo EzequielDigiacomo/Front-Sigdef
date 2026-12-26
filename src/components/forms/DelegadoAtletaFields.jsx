@@ -1,7 +1,9 @@
 import React from 'react';
+import { ExternalLink, UserCheck } from 'lucide-react';
 import { CATEGORIA_MAP } from '../../utils/enums';
 import { getCategoryByAge } from '../../utils/categoryConfig';
 import useFederacionConfig from '../../hooks/useFederacionConfig';
+import Button from '../common/Button';
 import FieldError from './FieldError';
 
 export const emptyDelegadoAtletaData = () => ({
@@ -62,6 +64,14 @@ export const buildAtletaPayloadFromDelegado = ({ participanteId, idClub, idFeder
     FechaAptoMedico: null,
 });
 
+export const isAtletaEstadoBaja = (data) => {
+    if (!data || typeof data !== 'object') return false;
+    const raw = data.estadoFichaje ?? data.EstadoFichaje;
+    if (data.dadoDeBaja === true || data.DadoDeBaja === true) return true;
+    if (raw === 4 || raw === '4') return true;
+    return String(raw ?? '').trim().toLowerCase() === 'baja';
+};
+
 const DelegadoAtletaFields = ({
     esAtleta,
     onToggleEsAtleta,
@@ -70,6 +80,10 @@ const DelegadoAtletaFields = ({
     fieldErrors = {},
     idPrefix = 'del',
     fedId = null,
+    alreadyAtleta = false,
+    atletaInactivo = false,
+    onOpenAtleta = null,
+    roleLabel = 'delegado',
 }) => {
     const { labelBecado1, labelBecado2 } = useFederacionConfig(fedId);
     const handleInput = (e) => {
@@ -87,6 +101,28 @@ const DelegadoAtletaFields = ({
     const enardId = `${idPrefix}-enard`;
     const sdnId = `${idPrefix}-sdn`;
 
+    if (alreadyAtleta) {
+        return (
+            <div className="form-group full-width delegado-atleta-banner">
+                <div className="delegado-atleta-banner-info">
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600 }}>
+                        <UserCheck size={16} />
+                        Esta persona ya está registrada como atleta activo
+                    </span>
+                    <small>
+                        Su ficha deportiva y la baja del rol de atleta se gestionan desde el módulo de Atletas.
+                    </small>
+                </div>
+                {onOpenAtleta && (
+                    <Button type="button" variant="secondary" size="sm" onClick={onOpenAtleta}>
+                        <ExternalLink size={14} style={{ marginRight: '0.35rem' }} />
+                        Ver / editar perfil de Atleta
+                    </Button>
+                )}
+            </div>
+        );
+    }
+
     return (
         <>
             <div className="form-group checkbox-group full-width delegado-atleta-toggle">
@@ -98,15 +134,19 @@ const DelegadoAtletaFields = ({
                     onChange={(e) => onToggleEsAtleta(e.target.checked)}
                 />
                 <label htmlFor={toggleId} className="delegado-atleta-label">
-                    <span>¿Es atleta?</span>
-                    <span className={`delegado-atleta-pill ${esAtleta ? 'is-yes' : 'is-no'}`}>
-                        {esAtleta ? 'Sí' : 'No'}
+                    <span>{atletaInactivo ? '¿Volver a registrarlo como atleta?' : '¿Es atleta?'}</span>
+                    <span className={`delegado-atleta-pill ${esAtleta ? 'is-yes' : (atletaInactivo ? 'is-baja' : 'is-no')}`}>
+                        {esAtleta ? 'Sí' : (atletaInactivo ? 'Dado de baja' : 'No')}
                     </span>
                 </label>
                 <span className="delegado-atleta-hint">
                     {esAtleta
-                        ? 'Completá los datos deportivos para registrarlo también como atleta.'
-                        : 'Marcá esta opción si el delegado también compite como atleta.'}
+                        ? (atletaInactivo
+                            ? 'Al guardar se reactivará su ficha de atleta con estos datos deportivos.'
+                            : 'Completá los datos deportivos para registrarlo también como atleta.')
+                        : (atletaInactivo
+                            ? 'Estuvo registrado como atleta anteriormente y fue dado de baja. Marcá si deseás reactivarlo.'
+                            : `Marcá esta opción si el ${roleLabel} también compite como atleta.`)}
                 </span>
             </div>
 

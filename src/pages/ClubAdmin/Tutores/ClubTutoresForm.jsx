@@ -1,17 +1,24 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Search, Loader2 } from 'lucide-react';
 import { PARENTESCO_MAP } from '../../../utils/enums';
 import './ClubTutoresForm.css';
 import { validateRequiredFields } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
+import DelegadoAtletaFields, {
+    emptyDelegadoAtletaData,
+    categoriaDesdeFechaNacimiento,
+    mapAtletaResponseToData,
+    buildAtletaPayloadFromDelegado,
+    isAtletaEstadoBaja,
+} from '../../../components/forms/DelegadoAtletaFields';
 import { toUserFacingErrorMessage } from '../../../utils/friendlyError';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
 import '../../../styles/CompactForm.css';
@@ -26,6 +33,10 @@ const FIELD_LABELS = {
     email: 'Email',
     telefono: 'Teléfono',
     direccion: 'Dirección',
+    categoria: 'Categoría',
+    estadoPago: 'Estado de pago',
+    fechaVencimientoApto: 'Vencimiento apto médico',
+    montoBeca: 'Monto de beca',
 };
 
 const ClubTutoresForm = () => {
@@ -34,6 +45,14 @@ const ClubTutoresForm = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
     const [loading, setLoading] = useState(false);
+    const [searching, setSearching] = useState(false);
+    const [participanteId, setParticipanteId] = useState(null);
+    const [personaFound, setPersonaFound] = useState(false);
+    const [esAtleta, setEsAtleta] = useState(false);
+    const [alreadyAtleta, setAlreadyAtleta] = useState(false);
+    const [atletaInactivo, setAtletaInactivo] = useState(false);
+    const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
+    const searchTimer = useRef(null);
     const [atletas, setAtletas] = useState([]);
     const [selectedAtletaId, setSelectedAtletaId] = useState(
         () => searchParams.get('atletaId') || ''
@@ -81,7 +100,131 @@ const ClubTutoresForm = () => {
     useEffect(() => {
         if (id) loadTutor();
         fetchAtletas();
+        return () => {
+            if (searchTimer.current) clearTimeout(searchTimer.current);
+        };
     }, [id]);
+
+    const loadExistingAtleta = async (pid) => {
+        if (!pid) {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            return;
+        }
+        try {
+            const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
+            if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
+                if (isAtletaEstadoBaja(atletaRes)) {
+                    setAlreadyAtleta(false);
+                    setAtletaInactivo(true);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                } else {
+                    setAlreadyAtleta(true);
+                    setAtletaInactivo(false);
+                    setEsAtleta(false);
+                    setAtletaData(mapAtletaResponseToData(atletaRes));
+                }
+                return;
+            }
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+        } catch {
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+        }
+    };
+
+    const handleToggleEsAtleta = (checked) => {
+        setEsAtleta(checked);
+        if (checked && !atletaData.categoria && formData.fechaNacimiento) {
+            setAtletaData((prev) => ({
+                ...prev,
+                categoria: categoriaDesdeFechaNacimiento(formData.fechaNacimiento),
+            }));
+        }
+    };
+
+    const handleAtletaChange = (name, value) => {
+        setAtletaData((prev) => ({ ...prev, [name]: value }));
+        clearFieldError(name);
+    };
+
+    const buscarPersonaPorDni = async (docOverride, notifyFound = true) => {
+        const rawDoc = typeof docOverride === 'string' ? docOverride : formData.documento;
+        const documento = String(rawDoc ?? '').replace(/\D/g, '').trim();
+        if (documento.length < 7) return null;
+        setSearching(true);
+        try {
+            const persona = await api.get(`/Persona/documento/${encodeURIComponent(documento)}`, {
+                silentErrors: true,
+            });
+            if (!persona) {
+                if (notifyFound) {
+                    setModalConfig({
+                        isOpen: true,
+                        title: 'Persona nueva',
+                        message: 'No hay persona con ese DNI. Completá los datos para crearla.',
+                        type: 'info',
+                        shouldNavigate: false,
+                    });
+                }
+                return null;
+            }
+            const pid =
+                persona.participanteId ?? persona.ParticipanteId ?? persona.idPersona ?? persona.IdPersona ?? null;
+            const fecha = persona.fechaNacimiento || persona.FechaNacimiento || '';
+            const fechaYmd = fecha ? String(fecha).split('T')[0] : '';
+            setFormData((prev) => ({
+                ...prev,
+                nombre: persona.nombre || persona.Nombre || prev.nombre,
+                apellido: persona.apellido || persona.Apellido || prev.apellido,
+                documento: persona.documento || persona.Documento || documento,
+                fechaNacimiento: fechaYmd || prev.fechaNacimiento,
+                email: persona.email || persona.Email || prev.email,
+                telefono: persona.telefono || persona.Telefono || prev.telefono,
+                direccion: persona.direccion || persona.Direccion || prev.direccion,
+                sexo: persona.sexoId ?? persona.SexoId ?? persona.sexo ?? persona.Sexo ?? prev.sexo ?? 1,
+            }));
+            setParticipanteId(pid);
+            setPersonaFound(Boolean(pid));
+            if (pid) await loadExistingAtleta(pid);
+            if (notifyFound && pid) {
+                setModalConfig({
+                    isOpen: true,
+                    title: 'Persona encontrada',
+                    message: 'Se autocompletaron los datos. Puede ser atleta, delegado y también tutor.',
+                    type: 'success',
+                    shouldNavigate: false,
+                });
+            }
+            return pid;
+        } catch (err) {
+            const msg = String(err?.message || '');
+            if (notifyFound) {
+                if (/no está disponible|no esta disponible/i.test(msg)) {
+                    setModalConfig({
+                        isOpen: true,
+                        title: 'DNI no disponible',
+                        message: msg,
+                        type: 'warning',
+                        shouldNavigate: false,
+                    });
+                } else {
+                    setModalConfig({
+                        isOpen: true,
+                        title: 'Persona nueva',
+                        message: 'No hay persona con ese DNI. Completá los datos para crearla.',
+                        type: 'info',
+                        shouldNavigate: false,
+                    });
+                }
+            }
+            return null;
+        } finally {
+            setSearching(false);
+        }
+    };
 
     const fetchAtletas = async () => {
         try {
@@ -216,6 +359,10 @@ const ClubTutoresForm = () => {
                     nested.sexo ??
                     1,
             });
+            const pidNum = parseInt(id, 10);
+            setParticipanteId(Number.isFinite(pidNum) ? pidNum : null);
+            setPersonaFound(true);
+            if (Number.isFinite(pidNum)) await loadExistingAtleta(pidNum);
         } catch (error) {
             console.error('Error cargando tutor:', error);
             setModalConfig({
@@ -235,6 +382,25 @@ const ClubTutoresForm = () => {
             [name]: type === 'select-one' ? parseInt(value) : value
         }));
         clearFieldError(name);
+
+        if (name === 'fechaNacimiento') {
+            const autoCat = categoriaDesdeFechaNacimiento(value);
+            if (autoCat) {
+                setAtletaData((prev) => ({ ...prev, categoria: autoCat }));
+            }
+        }
+
+        if (name === 'documento' && !id) {
+            setPersonaFound(false);
+            setParticipanteId(null);
+            setAlreadyAtleta(false);
+            setAtletaInactivo(false);
+            if (searchTimer.current) clearTimeout(searchTimer.current);
+            const digits = String(value || '').replace(/\D/g, '');
+            if (digits.length >= 7) {
+                searchTimer.current = setTimeout(() => buscarPersonaPorDni(digits, false), 450);
+            }
+        }
     };
 
     const handleSubmit = async (e) => {
@@ -248,6 +414,9 @@ const ClubTutoresForm = () => {
             sexo: 'Seleccioná el sexo.',
             tipoTutor: 'Seleccioná el tipo de tutor.',
         });
+        if (!alreadyAtleta && esAtleta && !formData.fechaNacimiento) {
+            clientErrors.fechaNacimiento = 'La fecha de nacimiento es obligatoria si el tutor también es atleta.';
+        }
         if (Object.keys(clientErrors).length) {
             applyErrors(clientErrors);
             return;
@@ -323,13 +492,7 @@ const ClubTutoresForm = () => {
                         await api.put(`/Persona/${idPersona}`, personaPayload);
                         await api.put(`/Tutor/${idPersona}`, buildTutorPayload(idPersona));
                     } else {
-                        const tipo = personaExistente.tipoPersona || personaExistente.TipoPersona;
-                        if (tipo && tipo !== 'Persona Base') {
-                            throw new Error(
-                                `Esta persona ya tiene el rol de: ${tipo}. No se puede asignar como tutor.`
-                            );
-                        }
-                        await api.put(`/Persona/${idPersona}`, personaPayload);
+                        await api.put(`/Persona/${idPersona}`, personaPayload).catch(() => {});
                         await api.post('/Tutor', buildTutorPayload(idPersona));
                     }
                 }
@@ -339,6 +502,20 @@ const ClubTutoresForm = () => {
                     idPersona = resolvePersonaId(nuevaPersona);
                     await api.post('/Tutor', buildTutorPayload(idPersona));
                 }
+            }
+
+            const shouldCreateAtleta = !alreadyAtleta && esAtleta && Boolean(idPersona);
+            if (shouldCreateAtleta) {
+                const clubId = getClubId(user);
+                await api.post(
+                    '/Atleta',
+                    buildAtletaPayloadFromDelegado({
+                        participanteId: idPersona,
+                        idClub: clubId || null,
+                        idFederacion: user?.idFederacion || null,
+                        atletaData,
+                    })
+                );
             }
 
             if (selectedAtletaId) {
@@ -366,7 +543,11 @@ const ClubTutoresForm = () => {
             setModalConfig({
                 isOpen: true,
                 title: 'Éxito',
-                message: 'Tutor guardado exitosamente!',
+                message: shouldCreateAtleta
+                    ? (atletaInactivo
+                        ? 'Tutor guardado y perfil de atleta reactivado. Quedará sujeto a revisión federativa.'
+                        : 'Tutor y perfil de atleta guardados exitosamente. La ficha de atleta quedará sujeta a revisión federativa.')
+                    : 'Tutor guardado exitosamente!',
                 type: 'success',
                 shouldNavigate: true
             });
@@ -442,17 +623,39 @@ const ClubTutoresForm = () => {
                         </div>
                         <div className="form-group">
                             <label>Documento *</label>
-                            <input
-                                name="documento"
-                                value={formData.documento}
-                                onChange={handleChange}
-                                className={`form-input ${fieldErrors.documento ? 'error' : ''}`}
-                                aria-invalid={!!fieldErrors.documento}
-                            />
+                            <div className="form-inline">
+                                <input
+                                    name="documento"
+                                    value={formData.documento}
+                                    onChange={handleChange}
+                                    onBlur={() => {
+                                        if (!id && !personaFound) buscarPersonaPorDni(formData.documento, false);
+                                    }}
+                                    className={`form-input ${fieldErrors.documento ? 'error' : ''}`}
+                                    aria-invalid={!!fieldErrors.documento}
+                                />
+                                {!id && (
+                                    <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() => buscarPersonaPorDni(formData.documento, true)}
+                                        title="Buscar persona por DNI"
+                                        disabled={searching}
+                                    >
+                                        {searching ? <Loader2 size={16} className="spin" /> : <Search size={16} />}
+                                    </Button>
+                                )}
+                            </div>
                             <FieldError message={fieldErrors.documento} />
+                            {personaFound && !id && !fieldErrors.documento && (
+                                <small className="form-hint" style={{ color: 'var(--primary, #3b82f6)' }}>
+                                    Persona existente encontrada (puede ser atleta, delegado y también tutor).
+                                </small>
+                            )}
                         </div>
                         <div className="form-group">
-                            <label>Fecha Nacimiento</label>
+                            <label>Fecha Nacimiento {!alreadyAtleta && esAtleta ? '*' : ''}</label>
                             <input
                                 type="date"
                                 name="fechaNacimiento"
@@ -560,6 +763,23 @@ const ClubTutoresForm = () => {
                             </select>
                             <small className="form-hint">Selecciona un atleta para vincularlo automáticamente a este tutor.</small>
                         </div>
+
+                        <DelegadoAtletaFields
+                            esAtleta={esAtleta}
+                            onToggleEsAtleta={handleToggleEsAtleta}
+                            atletaData={atletaData}
+                            onChangeAtleta={handleAtletaChange}
+                            fieldErrors={fieldErrors}
+                            idPrefix="club-tut"
+                            alreadyAtleta={alreadyAtleta}
+                            atletaInactivo={atletaInactivo}
+                            onOpenAtleta={
+                                participanteId
+                                    ? () => navigate(`/club/atletas/editar/${participanteId}`)
+                                    : null
+                            }
+                            roleLabel="tutor"
+                        />
                     </div>
 
                     <div className="form-actions">

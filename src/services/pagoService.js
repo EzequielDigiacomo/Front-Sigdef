@@ -1,12 +1,13 @@
 import { api } from './api';
 
+const scopeQuery = (endpoint, fedId) =>
+    fedId != null && fedId !== ''
+        ? `${endpoint}${endpoint.includes('?') ? '&' : '?'}idFederacion=${encodeURIComponent(String(fedId))}`
+        : endpoint;
+
 const PagoService = {
     getHistorial: async (fedId) => {
-        const endpoint =
-            fedId != null && fedId !== ''
-                ? `/pagos/historial?idFederacion=${encodeURIComponent(String(fedId))}`
-                : '/pagos/historial';
-        return api.get(endpoint);
+        return api.get(scopeQuery('/pagos/historial', fedId));
     },
 
     registrarPago: async (pagoData) => {
@@ -34,6 +35,23 @@ const PagoService = {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(ids),
         });
+    },
+
+    // Avisos de pago (Club -> Federación)
+    getAvisos: async (fedId) => {
+        return api.get(scopeQuery('/pagos/avisos', fedId));
+    },
+
+    crearAviso: async (avisoData) => {
+        return api.post('/pagos/avisos', avisoData);
+    },
+
+    aprobarAviso: async (avisoId, fedId) => {
+        return api.post(scopeQuery(`/pagos/avisos/${avisoId}/aprobar`, fedId), {});
+    },
+
+    rechazarAviso: async (avisoId, motivo, fedId) => {
+        return api.post(scopeQuery(`/pagos/avisos/${avisoId}/rechazar`, fedId), { motivo });
     },
 };
 

@@ -61,10 +61,20 @@ const DelegadosList = () => {
         }
     };
 
-    const handleDelete = async (id) => {
-        if (window.confirm('¿Estás seguro de eliminar este delegado?')) {
+    const handleDelete = async (delegado) => {
+        const id = delegado?.id || delegado?.idPersona || delegado?.IdPersona;
+        const pid = delegado?.participanteId || delegado?.ParticipanteId || null;
+        const nombre = delegado?.nombreCompleto || delegado?.nombrePersona || delegado?.NombrePersona || 'este delegado';
+        if (window.confirm(`¿Estás seguro de eliminar a ${nombre} como delegado? Si también está registrado como atleta, su ficha deportiva se conservará intacta.`)) {
             try {
-                await api.delete(`/Auth/usuarios/${id}`);
+                try {
+                    await api.delete(`/Usuario/${id}`);
+                } catch {
+                    await api.delete(`/Auth/usuarios/${id}`);
+                }
+                if (pid) {
+                    await api.delete(`/DelegadoClub/${pid}`, { silentErrors: true }).catch(() => {});
+                }
                 loadDelegados();
             } catch (error) {
                 console.error('Error eliminando delegado:', error);
@@ -131,7 +141,7 @@ const DelegadosList = () => {
                                     actions={
                                         <div className="flex gap-2">
                                             <Button variant="ghost" size="sm" icon={Edit} onClick={() => handleEdit(delegado.id || delegado.idPersona || delegado.IdPersona)} />
-                                            <Button variant="ghost" size="sm" icon={Trash2} className="text-danger" onClick={() => handleDelete(delegado.id || delegado.idPersona || delegado.IdPersona)} />
+                                            <Button variant="ghost" size="sm" icon={Trash2} className="text-danger" onClick={() => handleDelete(delegado)} />
                                         </div>
                                     }
                                 />
@@ -177,7 +187,7 @@ const DelegadosList = () => {
                                                         <Button variant="ghost" size="sm" onClick={() => handleEdit(id)}>
                                                             <Edit size={18} />
                                                         </Button>
-                                                        <Button variant="ghost" size="sm" className="text-danger" onClick={() => handleDelete(id)}>
+                                                        <Button variant="ghost" size="sm" className="text-danger" onClick={() => handleDelete(delegado)}>
                                                             <Trash2 size={18} />
                                                         </Button>
                                                     </div>

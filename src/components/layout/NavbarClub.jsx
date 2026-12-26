@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { NavLink } from 'react-router-dom';
-import { LogOut, User, Menu, LayoutDashboard, Users, UserCheck, Award, Shield, Mail, ArrowRightLeft, ClipboardList } from 'lucide-react';
+import { LogOut, User, Menu, LayoutDashboard, Users, UserCheck, Award, Shield, Mail, ArrowRightLeft, ClipboardList, DollarSign } from 'lucide-react';
 import Button from '../common/Button';
 import ThemeToggle from '../common/ThemeToggle';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
@@ -20,6 +20,7 @@ const NavbarClub = ({ toggleSidebar, hideSidebarToggle }) => {
         { icon: Award, label: 'Entrenadores', path: '/club/entrenadores' },
         { icon: Shield, label: 'Delegados', path: '/club/delegados' },
         { icon: ClipboardList, label: 'Inscripciones', path: '/club/registro-inscripciones' },
+        { icon: DollarSign, label: 'Pagos', path: '/club/pagos' },
         { icon: ArrowRightLeft, label: 'Traspasos', path: '/club/traspasos', showBadge: true, badgeCount: pendingCount, hasBadge: hasPending },
         { icon: Mail, label: 'Mensajes', path: '/club/mensajes', showBadge: true },
     ];

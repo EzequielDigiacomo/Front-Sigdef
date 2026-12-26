@@ -61,6 +61,7 @@ import ClubEntrenadores from './pages/ClubAdmin/Entrenadores/ClubEntrenadores';
 import ClubEntrenadoresForm from './pages/ClubAdmin/Entrenadores/ClubEntrenadoresForm';
 import ClubDelegados from './pages/ClubAdmin/Delegados/ClubDelegados';
 import ClubDelegadosForm from './pages/ClubAdmin/Delegados/ClubDelegadosForm';
+import ClubPagos from './pages/ClubAdmin/Pagos/ClubPagos';
 
 import TraspasosBandeja from './pages/FederacionAdmin/Traspasos/TraspasosBandeja';
 import PeriodosTraspaso from './pages/FederacionAdmin/Traspasos/PeriodosTraspaso';
@@ -281,6 +282,7 @@ function App() {
               <Route path="delegados/nuevo" element={<ClubDelegadosForm />} />
               <Route path="delegados/editar/:id" element={<ClubDelegadosForm />} />
               <Route path="registro-inscripciones" element={<RegistroInscripciones modo="club" />} />
+              <Route path="pagos" element={<ClubPagos />} />
               <Route path="mensajes" element={<MensajesPage modo="club" />} />
               <Route path="traspasos" element={<TraspasosClubLayout />}>
                 <Route index element={<Navigate to="solicitar" replace />} />

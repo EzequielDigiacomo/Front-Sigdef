@@ -903,3 +903,207 @@
         text-align: right;
     }
 }
+
+/* ===== Avisos de pago de clubes ===== */
+.pagos-avisos-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 0.25rem 0;
+}
+
+.aviso-card {
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 1rem 1.15rem;
+    background: rgba(15, 23, 42, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.aviso-card.aviso-estado-0 {
+    border-left: 4px solid #f59e0b;
+}
+
+.aviso-card.aviso-estado-1 {
+    border-left: 4px solid #10b981;
+}
+
+.aviso-card.aviso-estado-2 {
+    border-left: 4px solid #ef4444;
+}
+
+.aviso-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.aviso-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+    font-size: 1rem;
+    color: var(--text-primary);
+}
+
+.aviso-id {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+.aviso-card-meta {
+    margin-top: 0.2rem;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.aviso-card-monto {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.1rem;
+}
+
+.aviso-card-monto span {
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.aviso-card-monto strong {
+    font-size: 1.3rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.aviso-card-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 10px;
+    background: rgba(148, 163, 184, 0.06);
+}
+
+.aviso-detail-label {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.2rem;
+}
+
+.aviso-conceptos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.aviso-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 600;
+}
+
+.aviso-chip-club {
+    background: rgba(59, 130, 246, 0.16);
+    color: #60a5fa;
+}
+
+.aviso-chip-atletas {
+    background: rgba(16, 185, 129, 0.16);
+    color: #34d399;
+}
+
+.aviso-atletas-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.aviso-atletas-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    max-height: 150px;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+}
+
+.aviso-atleta-pill {
+    font-size: 0.78rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 8px;
+    background: rgba(148, 163, 184, 0.1);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    color: var(--text-primary);
+}
+
+.aviso-notas,
+.aviso-rechazo-motivo {
+    margin: 0;
+    font-size: 0.84rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 8px;
+}
+
+.aviso-notas {
+    background: rgba(148, 163, 184, 0.08);
+    color: var(--text-secondary);
+}
+
+.aviso-rechazo-motivo {
+    background: rgba(239, 68, 68, 0.12);
+    color: #fca5a5;
+}
+
+.aviso-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-color);
+    flex-wrap: wrap;
+}
+
+.aviso-revision-info {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+}
+
+.pagos-badge-pending {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+@media (max-width: 768px) {
+    .aviso-card-details {
+        grid-template-columns: 1fr;
+    }
+
+    .aviso-card-monto {
+        align-items: flex-start;
+    }
+
+    .aviso-card-footer {
+        justify-content: stretch;
+    }
+
+    .aviso-card-footer button {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}

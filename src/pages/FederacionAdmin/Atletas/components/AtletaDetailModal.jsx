@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Edit, Plus, FileText, XCircle, Eye, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Edit, Plus, FileText, XCircle, Eye, CheckCircle2, AlertCircle, UserX } from 'lucide-react';
 import { api } from '../../../../services/api';
 import Modal from '../../../../components/common/Modal';
 import Button from '../../../../components/common/Button';
@@ -46,6 +46,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
         type: 'danger',
     });
     const [fichajeLoading, setFichajeLoading] = useState(false);
+    const [bajaRolLoading, setBajaRolLoading] = useState(false);
     const [fichajeMotivoModal, setFichajeMotivoModal] = useState(null); // 'observar' | 'rechazar'
     const [motivoFichaje, setMotivoFichaje] = useState('');
 
@@ -326,8 +327,58 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const editAthletePath = `${returnPath.replace(/\/$/, '')}/editar/${athlete.idPersona}`;
     const edadNum = Number(view.edad);
     const hasEdad = Number.isFinite(edadNum) && edadNum >= 0 && edadNum <= 120;
-    const estadoFichaje = view.estadoFichaje ?? view.EstadoFichaje ?? 0;
+    const estadoFichaje = Number(view.estadoFichaje ?? view.EstadoFichaje ?? 0);
+    const dadoDeBaja = Boolean(view.dadoDeBaja ?? view.DadoDeBaja) || estadoFichaje === 4;
+    const esDelegado = Boolean(view.esDelegado ?? view.EsDelegado);
+    const esTutor = Boolean(view.esTutor ?? view.EsTutor);
+    const puedeDejarDeSerAtleta = (esDelegado || esTutor) && !dadoDeBaja;
+    const rolesOtrosTexto = [esDelegado ? 'Delegado' : null, esTutor ? 'Tutor' : null].filter(Boolean).join(' y ');
     const puedeRevisarFichaje = estadoFichaje === 0 || estadoFichaje === 1;
+
+    const handleDejarDeSerAtletaClick = () => {
+        if (!participanteId) return;
+        setConfirmModal({
+            isOpen: true,
+            title: 'Dejar de ser atleta',
+            message: `¿Confirmás que esta persona deje de ser atleta? Seguirá activa como ${rolesOtrosTexto}. Si está inscripta en un evento que aún no se realizó, la solicitud será rechazada. Si participó en eventos pasados, quedará marcada como "Dado de baja" para conservar su historial; de lo contrario, dejará de aparecer en la grilla de atletas.`,
+            type: 'warning',
+            showCancel: true,
+            onConfirm: executeDejarDeSerAtleta,
+        });
+    };
+
+    const executeDejarDeSerAtleta = async () => {
+        setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+        setBajaRolLoading(true);
+        try {
+            const res = await api.post(`/Atleta/${participanteId}/dejar-de-ser-atleta`, {});
+            if (onRefresh) await onRefresh();
+            setConfirmModal({
+                isOpen: true,
+                title: 'Rol de atleta actualizado',
+                message: res?.message || 'Se actualizó el perfil de atleta correctamente.',
+                type: 'success',
+                showCancel: false,
+                onConfirm: () => {
+                    setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+                    onClose();
+                },
+            });
+        } catch (error) {
+            const body = error?.body || {};
+            const msg = body.error || error?.message || 'No se pudo procesar la baja del rol de atleta.';
+            setConfirmModal({
+                isOpen: true,
+                title: 'No se puede dar de baja',
+                message: msg,
+                type: 'danger',
+                showCancel: false,
+                onConfirm: () => setConfirmModal((prev) => ({ ...prev, isOpen: false })),
+            });
+        } finally {
+            setBajaRolLoading(false);
+        }
+    };
 
     const handleAssignSuccess = () => {
         fetchTutorInfo();
@@ -344,6 +395,18 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                 footer={
                     <div className="atleta-ficha-footer-actions">
                         <Button variant="secondary" onClick={onClose}>Cerrar</Button>
+
+                        {puedeDejarDeSerAtleta && (
+                            <Button
+                                variant="danger"
+                                onClick={handleDejarDeSerAtletaClick}
+                                disabled={bajaRolLoading}
+                                isLoading={bajaRolLoading}
+                                icon={UserX}
+                            >
+                                Dejar de ser atleta
+                            </Button>
+                        )}
 
                         {athlete.edad < 18 && (
                             <Button
@@ -377,6 +440,23 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         </h2>
                         <p>SIGDEF - Sistema de Gestión Deportiva</p>
                     </div>
+
+                    {dadoDeBaja && (
+                        <div
+                            style={{
+                                gridColumn: '1 / -1',
+                                padding: '0.65rem 0.9rem',
+                                borderRadius: '8px',
+                                background: 'rgba(239, 68, 68, 0.12)',
+                                border: '1px solid rgba(239, 68, 68, 0.35)',
+                                color: '#fca5a5',
+                                fontSize: '0.84rem',
+                            }}
+                        >
+                            <strong>Atleta dado de baja:</strong> ya no figura como atleta activo y se conserva solo por su historial en eventos pasados.
+                            {rolesOtrosTexto ? ` Sigue activo como ${rolesOtrosTexto}.` : ''}
+                        </div>
+                    )}
 
                     <div>
                         <label className="detail-label">Nombre Completo</label>

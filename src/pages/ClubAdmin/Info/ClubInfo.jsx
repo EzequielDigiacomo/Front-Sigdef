@@ -4,7 +4,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import {
     MapPin, Phone, Mail, Users, Award, User, CheckCircle2, AlertCircle,
-    UserCheck, Shield, ChevronRight, ChevronLeft, Clock, ClipboardList, ArrowRightLeft,
+    UserCheck, Shield, ChevronRight, ChevronLeft, Clock, ClipboardList, ArrowRightLeft, DollarSign,
 } from 'lucide-react';
 import { pick, getClubId, sameClubId } from '../../../utils/apiHelpers';
 import './ClubInfo.css';
@@ -339,6 +339,15 @@ const ClubInfo = () => {
             icon: ArrowRightLeft,
             tone: 'violet',
             hint: 'Solicitar o gestionar traspasos',
+        },
+        {
+            key: 'pagos',
+            label: 'Pagos',
+            count: 'Informar',
+            path: '/club/pagos',
+            icon: DollarSign,
+            tone: 'amber',
+            hint: 'Atletas adeudados y avisos de pago',
         },
     ];
 
