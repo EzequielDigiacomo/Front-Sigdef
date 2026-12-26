@@ -5,13 +5,14 @@
     padding: 0.7rem 0.75rem;
     margin-bottom: 0.5rem;
     border: var(--glass-border);
+    box-shadow: var(--shadow-sm);
     transition: var(--transition);
     animation: fadeIn 0.25s ease-out;
 }
 
 .mobile-card:active {
     transform: scale(0.985);
-    background: var(--border-color);
+    background: var(--surface-card-hover);
 }
 
 .mobile-card-header {

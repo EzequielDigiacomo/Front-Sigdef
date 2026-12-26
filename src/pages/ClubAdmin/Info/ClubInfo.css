@@ -117,20 +117,22 @@
 
 .mi-quick-card {
     text-align: left;
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    border: 1px solid var(--surface-border);
     border-radius: 12px;
     padding: 0.7rem 0.75rem;
-    background: rgba(15, 23, 42, 0.35);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-sm);
     cursor: pointer;
-    transition: transform 0.15s, border-color 0.15s, background 0.15s;
+    transition: transform 0.15s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
     color: inherit;
     font: inherit;
 }
 
 .mi-quick-card:hover {
     transform: translateY(-1px);
-    border-color: rgba(148, 163, 184, 0.35);
-    background: rgba(30, 41, 59, 0.55);
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
+    box-shadow: var(--shadow-md);
 }
 
 .mi-quick-card-top {
@@ -194,6 +196,110 @@
     color: #a78bfa;
 }
 
+/* Modo claro: tintes pastel luminosos y bordes nítidos (sin fondos grises) */
+[data-theme="light"] .mi-quick-card.tone-blue {
+    background: #eef6ff;
+    border-color: #93c5fd;
+}
+[data-theme="light"] .mi-quick-card.tone-blue:hover {
+    background: #e0efff;
+    border-color: #3b82f6;
+}
+[data-theme="light"] .mi-quick-card.tone-blue .mi-quick-icon {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+[data-theme="light"] .mi-quick-card.tone-pink {
+    background: #fdf2f8;
+    border-color: #f9a8d4;
+}
+[data-theme="light"] .mi-quick-card.tone-pink:hover {
+    background: #fce7f3;
+    border-color: #ec4899;
+}
+[data-theme="light"] .mi-quick-card.tone-pink .mi-quick-icon {
+    background: #fce7f3;
+    color: #be185d;
+}
+
+[data-theme="light"] .mi-quick-card.tone-amber {
+    background: #fffbeb;
+    border-color: #fcd34d;
+}
+[data-theme="light"] .mi-quick-card.tone-amber:hover {
+    background: #fef3c7;
+    border-color: #d97706;
+}
+[data-theme="light"] .mi-quick-card.tone-amber .mi-quick-icon {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+[data-theme="light"] .mi-quick-card.tone-violet {
+    background: #f5f3ff;
+    border-color: #c4b5fd;
+}
+[data-theme="light"] .mi-quick-card.tone-violet:hover {
+    background: #ede9fe;
+    border-color: #7c3aed;
+}
+[data-theme="light"] .mi-quick-card.tone-violet .mi-quick-icon {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+[data-theme="light"] .mi-activity-card {
+    background: #f7fbff;
+    border-color: #a9c6e8;
+    border-left: 3px solid var(--primary);
+}
+
+[data-theme="light"] .mi-activity-card:hover {
+    background: #f7fbff;
+    border-color: #a9c6e8;
+}
+
+[data-theme="light"] .mi-panel-link {
+    color: #0369a1;
+}
+
+[data-theme="light"] .mi-panel-link:hover {
+    color: #1d4ed8;
+}
+
+[data-theme="light"] .mi-club-status.ok {
+    color: #047857;
+    background: #d1fae5;
+    border-color: #6ee7b7;
+}
+
+[data-theme="light"] .mi-club-status.pending {
+    color: #b91c1c;
+    background: #fee2e2;
+    border-color: #fca5a5;
+}
+
+[data-theme="light"] .mi-coach-row {
+    background: var(--surface-subtle);
+    border: 1px solid #c7dcf4;
+}
+
+[data-theme="light"] .mi-coach-avatar {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+[data-theme="light"] .mi-coach-avatar.tone-pink {
+    background: #fce7f3;
+    color: #be185d;
+}
+
+[data-theme="light"] .mi-coach-avatar.tone-violet {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
 /* Layout 2x2 */
 .mi-club-layout {
     display: grid;
@@ -214,7 +320,7 @@
     gap: 0.75rem;
     margin-bottom: 0.75rem;
     padding-bottom: 0.55rem;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    border-bottom: 1px solid var(--border-color);
 }
 
 .mi-club-panel-head h2 {
@@ -513,16 +619,16 @@
     width: 32px;
     height: 32px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    background: rgba(15, 23, 42, 0.35);
+    border: 1px solid var(--surface-border);
+    background: var(--surface-card);
     color: var(--text-primary);
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
 }
 
 .mi-page-btn:hover:not(:disabled) {
-    border-color: rgba(148, 163, 184, 0.45);
-    background: rgba(30, 41, 59, 0.55);
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
 }
 
 .mi-page-btn:disabled {

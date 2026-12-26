@@ -40,7 +40,7 @@
     padding: 0.7rem 0.85rem;
     border-radius: 10px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.25);
+    background: var(--surface-subtle);
     display: flex;
     flex-direction: column;
     gap: 0.15rem;
@@ -154,7 +154,7 @@
     padding: 0.55rem 0.95rem;
     border-radius: 10px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.3);
+    background: var(--surface-card);
     color: var(--text-secondary);
     font-weight: 600;
     font-size: 0.88rem;
@@ -222,7 +222,7 @@
     padding: 0.8rem 0.9rem;
     border-radius: 10px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.22);
+    background: var(--surface-subtle);
     cursor: pointer;
     transition: var(--transition);
 }
@@ -292,7 +292,7 @@
     padding: 0.45rem 0.75rem;
     border-radius: 9px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.25);
+    background: var(--surface-subtle);
     color: var(--text-secondary);
 }
 
@@ -321,7 +321,7 @@
     padding: 0.65rem 0.8rem;
     border-radius: 10px;
     border: 1px solid var(--border-color);
-    background: rgba(15, 23, 42, 0.18);
+    background: var(--surface-subtle);
     cursor: pointer;
     transition: var(--transition);
 }
@@ -500,7 +500,7 @@
     border: 1px solid var(--border-color);
     border-radius: 12px;
     padding: 0.9rem 1rem;
-    background: rgba(15, 23, 42, 0.22);
+    background: var(--surface-subtle);
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
@@ -626,8 +626,8 @@
     gap: 0.3rem;
     padding: 1rem 0.85rem;
     border-radius: 10px;
-    border: 1.5px dashed rgba(148, 163, 184, 0.35);
-    background: rgba(15, 23, 42, 0.28);
+    border: 1.5px dashed var(--surface-border);
+    background: var(--surface-subtle);
     color: var(--text-secondary);
     cursor: pointer;
     text-align: center;

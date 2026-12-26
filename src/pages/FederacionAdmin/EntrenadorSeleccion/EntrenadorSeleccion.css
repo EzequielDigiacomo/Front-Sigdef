@@ -84,8 +84,8 @@
 }
 
 .sel-cat-card:hover {
-    border-color: rgba(59, 130, 246, 0.55);
-    background: rgba(30, 41, 59, 0.92);
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
     transform: translateY(-1px);
 }
 

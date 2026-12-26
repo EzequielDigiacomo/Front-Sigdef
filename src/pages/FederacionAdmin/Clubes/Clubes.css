@@ -76,10 +76,11 @@
 }
 
 .club-card {
-    background: rgba(15, 23, 42, 0.35);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
     border-radius: 14px;
     padding: 0.9rem 1rem;
+    box-shadow: var(--shadow-sm);
     transition: transform 0.15s, border-color 0.15s, background 0.15s;
     box-shadow: none;
     display: flex;
@@ -90,8 +91,8 @@
 
 .club-card:hover {
     transform: translateY(-1px);
-    border-color: rgba(148, 163, 184, 0.35);
-    background: rgba(30, 41, 59, 0.55);
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
 }
 
 .club-card-header {
@@ -222,8 +223,8 @@
     gap: 0.4rem;
     padding: 0.45rem 0.5rem;
     border-radius: 10px;
-    background: rgba(15, 23, 42, 0.4);
-    border: 1px solid rgba(148, 163, 184, 0.1);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-color);
     min-width: 0;
 }
 
@@ -350,9 +351,9 @@
     .clubes-page.mobile-view .club-card {
         width: 100%;
         margin: 0;
-        background: rgba(30, 41, 59, 0.92);
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+        background: var(--surface-elevated);
+        border: 1px solid var(--surface-border);
+        box-shadow: var(--shadow-sm);
     }
 
     .club-card-header {

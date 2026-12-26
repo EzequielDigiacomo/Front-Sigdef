@@ -1,7 +1,7 @@
 .dest-multi {
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.35);
+    background: var(--surface-subtle);
     overflow: hidden;
 }
 

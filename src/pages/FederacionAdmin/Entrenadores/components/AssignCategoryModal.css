@@ -99,8 +99,8 @@
     gap: 0.45rem;
     padding: 0.45rem 0.55rem;
     border-radius: 9px;
-    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.16));
-    background: rgba(15, 23, 42, 0.35);
+    border: 1px solid var(--surface-border);
+    background: var(--surface-subtle);
     color: inherit;
     font: inherit;
     text-align: left;
@@ -109,8 +109,8 @@
 }
 
 .acm-option:hover {
-    border-color: rgba(59, 130, 246, 0.45);
-    background: rgba(30, 41, 59, 0.7);
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
 }
 
 .acm-option.is-selected {
