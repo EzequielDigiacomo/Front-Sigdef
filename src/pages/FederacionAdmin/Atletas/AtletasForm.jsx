@@ -5,11 +5,13 @@ import { trackFormOutcome } from '../../../services/auditClient';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import Modal from '../../../components/common/Modal';
-import { ArrowLeft, Save, CheckCircle, XCircle } from 'lucide-react';
+import { ArrowLeft, Save, CheckCircle, XCircle, Loader2, AlertCircle } from 'lucide-react';
 import { CATEGORIA_MAP, PARENTESCO_MAP, SEXO_MAP } from '../../../utils/enums';
 import { getCategoryByAge } from '../../../utils/categoryConfig';
 import { validateRequiredFields, mapApiFieldErrorsWithTutor } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
+import useDocumentoCheck from '../../../hooks/useDocumentoCheck';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
 import AtletaPendingPhotos, {
@@ -103,6 +105,11 @@ const AtletasForm = () => {
         applyErrors,
         hasFieldErrors,
     } = useFormFieldErrors(FIELD_LABELS);
+
+    const docCheck = useDocumentoCheck(formData.documento, {
+        excludeId: id || null,
+    });
+    const { labelBecado1, labelBecado2 } = useFederacionConfig(fedId);
 
     useEffect(() => {
         loadClubes();
@@ -378,6 +385,21 @@ const AtletasForm = () => {
             return;
         }
 
+        const docResult = await docCheck.verifyNow(formData.documento);
+        if (docResult && (docResult.status === 'duplicate' || docResult.status === 'blocked')) {
+            const dupErrors = { documento: docResult.message };
+            applyErrors(dupErrors);
+            trackFormOutcome({
+                entity: 'Atleta',
+                outcome: 'validation_error',
+                errors: dupErrors,
+                fieldLabels: { documento: 'DNI' },
+                context: { documento: formData.documento || null, atletaId: id || null, federacionScope: fedId || null },
+                modulo: 'Atletas',
+            });
+            return;
+        }
+
         setLoading(true);
 
         trackFormOutcome({
@@ -637,8 +659,34 @@ const AtletasForm = () => {
                         </div>
                         <div className="form-group">
                             <label>Documento *</label>
-                            <input name="documento" value={formData.documento} onChange={handleChange} className={`form-input ${fieldErrors.documento ? 'error' : ''}`} aria-invalid={!!fieldErrors.documento} />
+                            <input
+                                name="documento"
+                                value={formData.documento}
+                                onChange={handleChange}
+                                className={`form-input ${fieldErrors.documento || docCheck.isTaken ? 'error' : (docCheck.isAvailable ? 'valid' : '')}`}
+                                aria-invalid={!!(fieldErrors.documento || docCheck.isTaken)}
+                            />
                             <FieldError message={fieldErrors.documento} />
+                            {!fieldErrors.documento && docCheck.isChecking && (
+                                <span className="doc-check-status doc-check-checking">
+                                    <Loader2 size={13} className="doc-check-spin" /> {docCheck.message}
+                                </span>
+                            )}
+                            {!fieldErrors.documento && docCheck.isAvailable && (
+                                <span className="doc-check-status doc-check-available">
+                                    <CheckCircle size={13} /> {docCheck.message}
+                                </span>
+                            )}
+                            {!fieldErrors.documento && docCheck.isTaken && (
+                                <span className="doc-check-status doc-check-duplicate" role="alert">
+                                    <XCircle size={13} /> {docCheck.message}
+                                </span>
+                            )}
+                            {!fieldErrors.documento && docCheck.status === 'error' && (
+                                <span className="doc-check-status doc-check-error">
+                                    <AlertCircle size={13} /> {docCheck.message}
+                                </span>
+                            )}
                         </div>
                         <div className="form-group">
                             <label>Fecha Nacimiento *</label>
@@ -831,11 +879,11 @@ const AtletasForm = () => {
 
                         <div className="form-group checkbox-group">
                             <input type="checkbox" name="becadoEnard" checked={formData.becadoEnard} onChange={handleChange} id="enard" />
-                            <label htmlFor="enard">Becado ENARD</label>
+                            <label htmlFor="enard">{labelBecado1}</label>
                         </div>
                         <div className="form-group checkbox-group">
                             <input type="checkbox" name="becadoSdn" checked={formData.becadoSdn} onChange={handleChange} id="sdn" />
-                            <label htmlFor="sdn">Becado SDN</label>
+                            <label htmlFor="sdn">{labelBecado2}</label>
                         </div>
                         <div className="form-group">
                             <label>Monto Beca</label>
@@ -846,7 +894,7 @@ const AtletasForm = () => {
 
                     <div className="form-actions">
                         <Button type="button" variant="secondary" size="sm" onClick={handleCancel}>Cancelar</Button>
-                        <Button type="submit" variant="primary" size="sm" isLoading={loading}>
+                        <Button type="submit" variant="primary" size="sm" isLoading={loading} disabled={docCheck.isTaken}>
                             <Save size={16} /> Guardar Atleta
                         </Button>
                     </div>

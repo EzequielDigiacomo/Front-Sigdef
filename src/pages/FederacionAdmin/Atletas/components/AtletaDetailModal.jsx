@@ -7,7 +7,7 @@ import Button from '../../../../components/common/Button';
 import ConfirmationModal from '../../../../components/common/ConfirmationModal';
 import DocumentUploadModal from '../../../../components/common/DocumentUploadModal';
 import DocumentViewerModal from '../../../../components/common/DocumentViewerModal';
-import { CATEGORIA_MAP, getCategoriaLabel, getEstadoPagoColor, getEstadoFichajeLabel, getEstadoFichajeColor } from '../../../../utils/enums';
+import { CATEGORIA_MAP, getCategoriaLabel, resolveAtletaCategoria, getEstadoPagoColor, getEstadoFichajeLabel, getEstadoFichajeColor } from '../../../../utils/enums';
 import AssignTutorModal from './AssignTutorModal';
 import { buildAtletaUpdatePayload, getParticipanteId } from '../../../../utils/atletaUtils';
 import FichajeService from '../../../../services/fichajeService';
@@ -140,8 +140,8 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
             setLocalAthlete((prev) => ({
                 ...(prev || athlete),
                 ...overrides,
-                categoriaNombre: overrides.categoria != null
-                    ? getCategoriaLabel(overrides.categoria)
+                categoriaNombre: Object.prototype.hasOwnProperty.call(overrides, 'categoria')
+                    ? (overrides.categoria != null ? getCategoriaLabel(overrides.categoria) : null)
                     : prev?.categoriaNombre,
             }));
             if (onRefresh) await onRefresh();
@@ -168,15 +168,16 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const handleUpdateSeleccion = async (rawValue) => {
         const perteneceSeleccion = String(rawValue) === '1';
         const current = localAthlete || athlete;
-        const categoria = current.categoria ?? current.Categoria ?? null;
+        const resolvedCat = resolveAtletaCategoria(current);
+        const categoria = resolvedCat.enumId;
 
-        if (perteneceSeleccion && (categoria == null || categoria === '' || Number(categoria) === 0)) {
+        if (perteneceSeleccion && (categoria == null || Number(categoria) === 0)) {
             showError('Asigná una categoría antes de incluir al atleta en Selección Nacional.');
             return;
         }
 
         try {
-            const catLabel = getCategoriaLabel(categoria) || 'su categoría';
+            const catLabel = resolvedCat.displayLabel || getCategoriaLabel(categoria) || 'su categoría';
             await persistAtleta(
                 { perteneceSeleccion, categoria },
                 'seleccion',
@@ -191,6 +192,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     };
 
     const handleUpdateCategoria = async (rawValue) => {
+        if (rawValue === '__catalog__') return;
         const categoria = rawValue === '' || rawValue == null ? null : Number(rawValue);
         const current = localAthlete || athlete;
         const perteneceSeleccion = !!(current.perteneceSeleccion ?? current.PerteneceSeleccion);
@@ -317,7 +319,11 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
 
     const view = localAthlete || athlete;
     const perteneceSeleccion = !!(view.perteneceSeleccion ?? view.PerteneceSeleccion);
-    const categoriaValue = view.categoria ?? view.Categoria ?? '';
+    const resolvedCategoria = resolveAtletaCategoria(view);
+    const categoriaSelectValue = resolvedCategoria.isCatalogOnly
+        ? '__catalog__'
+        : (resolvedCategoria.enumId != null ? String(resolvedCategoria.enumId) : '');
+    const editAthletePath = `${returnPath.replace(/\/$/, '')}/editar/${athlete.idPersona}`;
     const edadNum = Number(view.edad);
     const hasEdad = Number.isFinite(edadNum) && edadNum >= 0 && edadNum <= 120;
     const estadoFichaje = view.estadoFichaje ?? view.EstadoFichaje ?? 0;
@@ -353,7 +359,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                             variant="primary"
                             onClick={() => {
                                 onClose();
-                                navigate(`/dashboard/atletas/editar/${athlete.idPersona}`, {
+                                navigate(editAthletePath, {
                                     state: { returnPath },
                                 });
                             }}
@@ -391,7 +397,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         <label className="detail-label">Categoría</label>
                         <div className="detail-value">
                             <select
-                                value={categoriaValue === null || categoriaValue === undefined ? '' : String(categoriaValue)}
+                                value={categoriaSelectValue}
                                 onChange={(e) => handleUpdateCategoria(e.target.value)}
                                 disabled={savingField === 'categoria'}
                                 className="badge badge-secondary"
@@ -399,6 +405,11 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                                 title={perteneceSeleccion ? 'Categoría en la que integra Selección Nacional' : 'Categoría del atleta'}
                             >
                                 <option value="" style={{ backgroundColor: '#4b5563', color: 'white' }}>Sin asignar</option>
+                                {resolvedCategoria.isCatalogOnly && resolvedCategoria.displayLabel && (
+                                    <option value="__catalog__" style={{ backgroundColor: '#4b5563', color: 'white' }}>
+                                        {resolvedCategoria.displayLabel}
+                                    </option>
+                                )}
                                 {Object.entries(CATEGORIA_MAP).map(([id, label]) => (
                                     <option key={id} value={id} style={{ backgroundColor: '#4b5563', color: 'white' }}>
                                         {label}
@@ -407,7 +418,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                             </select>
                             {perteneceSeleccion && (
                                 <div className="detail-hint">
-                                    En Selección Nacional figura en {getCategoriaLabel(categoriaValue) || 'su categoría'}
+                                    En Selección Nacional figura en {resolvedCategoria.displayLabel || getCategoriaLabel(resolvedCategoria.enumId) || 'su categoría'}
                                 </div>
                             )}
                         </div>

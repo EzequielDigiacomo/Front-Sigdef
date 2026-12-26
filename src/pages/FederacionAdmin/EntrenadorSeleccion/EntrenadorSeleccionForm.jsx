@@ -8,10 +8,12 @@ import { CATEGORIA_MAP, SEXO_MAP } from '../../../utils/enums';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import PageHeader from '../../../components/common/PageHeader';
 import { getClubId } from '../../../utils/apiHelpers';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import './EntrenadorSeleccion.css';
  
 const EntrenadorSeleccionForm = () => {
     const { id, fedId } = useParams();
+    const { labelBecado1, labelBecado2 } = useFederacionConfig(fedId);
     const navigate = useNavigate();
     const location = useLocation();
     const [loading, setLoading] = useState(false);
@@ -497,7 +499,7 @@ const EntrenadorSeleccionForm = () => {
                                 id="enard"
                             />
                             <label htmlFor="enard" style={{ marginBottom: 0 }}>
-                                Becado ENARD
+                                {labelBecado1}
                             </label>
                         </div>
 
@@ -510,7 +512,7 @@ const EntrenadorSeleccionForm = () => {
                                 id="sdn"
                             />
                             <label htmlFor="sdn" style={{ marginBottom: 0 }}>
-                                Becado SDN
+                                {labelBecado2}
                             </label>
                         </div>
 

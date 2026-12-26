@@ -1,10 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import { api } from '../../../services/api';
+import { useAuth } from '../../../context/AuthContext';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import PageHeader from '../../../components/common/PageHeader';
-import { Shield, MapPin, Phone, Mail, CreditCard, Edit, Check, X, Building, User } from 'lucide-react';
+import { Shield, MapPin, Phone, Mail, CreditCard, Edit, Check, X, Building, User, Award } from 'lucide-react';
 import notify from '../../../services/notify';
+import {
+    DEFAULT_BECA_1,
+    DEFAULT_BECA_2,
+    updateFederacionConfigCache,
+} from '../../../hooks/useFederacionConfig';
 import './FederacionDetalles.css';
 
 const display = (value, fallback = '—') => {
@@ -23,6 +30,10 @@ const FieldRow = ({ icon: Icon, label, value }) => (
 );
 
 const FederacionDetalles = () => {
+    const { fedId } = useParams();
+    const { user } = useAuth();
+    const effectiveFedId = fedId || user?.idFederacion || null;
+    const backPath = fedId ? `/superadmin/federacion/${fedId}` : '/dashboard';
     const [federacion, setFederacion] = useState(null);
     const [loading, setLoading] = useState(true);
     const [isEditing, setIsEditing] = useState(false);
@@ -38,27 +49,34 @@ const FederacionDetalles = () => {
         numeroCuenta: '',
         titularCuenta: '',
         emailCobro: '',
+        nombreBeca1: DEFAULT_BECA_1,
+        nombreBeca2: DEFAULT_BECA_2,
     });
 
     useEffect(() => {
         loadFederacion();
-    }, []);
+    }, [effectiveFedId]);
 
     const loadFederacion = async () => {
         try {
             setLoading(true);
-            const response = await api.get('/Federaciones');
-
             let data = null;
-            if (response && Array.isArray(response) && response.length > 0) {
-                data = response[0];
-            } else if (response && (response.id || response.idFederacion)) {
-                data = response;
+
+            if (effectiveFedId) {
+                data = await api.get(`/Federaciones/${effectiveFedId}`);
             } else {
-                try {
-                    data = await api.get('/Federaciones/1');
-                } catch {
-                    console.warn('No se pudo cargar federación ID 1');
+                const response = await api.get('/Federaciones');
+
+                if (response && Array.isArray(response) && response.length > 0) {
+                    data = response[0];
+                } else if (response && (response.id || response.idFederacion)) {
+                    data = response;
+                } else {
+                    try {
+                        data = await api.get('/Federaciones/1');
+                    } catch {
+                        console.warn('No se pudo cargar federación ID 1');
+                    }
                 }
             }
 
@@ -75,7 +93,11 @@ const FederacionDetalles = () => {
                     numeroCuenta: data.numeroCuenta || '',
                     titularCuenta: data.titularCuenta || '',
                     emailCobro: data.emailCobro || '',
+                    nombreBeca1: data.nombreBeca1 || data.NombreBeca1 || DEFAULT_BECA_1,
+                    nombreBeca2: data.nombreBeca2 || data.NombreBeca2 || DEFAULT_BECA_2,
                 });
+                const resolvedId = effectiveFedId || data.id || data.idFederacion;
+                updateFederacionConfigCache(resolvedId, data);
             }
         } catch (error) {
             console.error('Error cargando federacion:', error);
@@ -93,11 +115,18 @@ const FederacionDetalles = () => {
         if (e) e.preventDefault();
         setSaving(true);
         try {
-            const payload = { ...formData };
-            const fedId = federacion.id || federacion.idFederacion;
-            await api.put(`/Federaciones/${fedId}`, payload);
+            const payload = {
+                ...formData,
+                nombreBeca1: String(formData.nombreBeca1 || '').trim() || DEFAULT_BECA_1,
+                nombreBeca2: String(formData.nombreBeca2 || '').trim() || DEFAULT_BECA_2,
+            };
+            const targetFedId = effectiveFedId || federacion.id || federacion.idFederacion;
+            await api.put(`/Federaciones/${targetFedId}`, payload);
             setFederacion((prev) => ({ ...prev, ...payload }));
+            setFormData(payload);
+            updateFederacionConfigCache(targetFedId, payload);
             setIsEditing(false);
+            notify.success('Configuración de la federación guardada.');
         } catch (error) {
             console.error('Error guardando federación:', error);
             notify.error('Ocurrió un error al intentar guardar los cambios.');
@@ -118,6 +147,8 @@ const FederacionDetalles = () => {
             numeroCuenta: federacion.numeroCuenta || '',
             titularCuenta: federacion.titularCuenta || '',
             emailCobro: federacion.emailCobro || '',
+            nombreBeca1: federacion.nombreBeca1 || federacion.NombreBeca1 || DEFAULT_BECA_1,
+            nombreBeca2: federacion.nombreBeca2 || federacion.NombreBeca2 || DEFAULT_BECA_2,
         });
         setIsEditing(false);
     };
@@ -133,7 +164,7 @@ const FederacionDetalles = () => {
     if (!federacion) {
         return (
             <div className="page-container fed-page">
-                <PageHeader title="Federación" icon={Shield} backTo="/dashboard" />
+                <PageHeader title="Federación" icon={Shield} backTo={backPath} />
                 <Card className="fed-card">
                     <p className="fed-empty">No se encontró información de la federación.</p>
                 </Card>
@@ -146,7 +177,7 @@ const FederacionDetalles = () => {
             <PageHeader
                 title="Federación"
                 icon={Shield}
-                backTo="/dashboard"
+                backTo={backPath}
                 actions={
                     !isEditing ? (
                         <Button onClick={() => setIsEditing(true)} size="sm">
@@ -291,6 +322,45 @@ const FederacionDetalles = () => {
                                     </div>
                                 </div>
                             </section>
+
+                            <section>
+                                <h3 className="fed-section-title">Configuración — Becas</h3>
+                                <p className="fed-section-hint">
+                                    Personalizá el organismo o nombre que aparece luego de la palabra &ldquo;Becado&rdquo; en atletas, delegados y entrenadores de esta federación.
+                                </p>
+                                <div className="fed-form-grid">
+                                    <div className="form-group">
+                                        <label>Beca 1 (ej. ENARD, CONADE, IND)</label>
+                                        <input
+                                            type="text"
+                                            name="nombreBeca1"
+                                            className="form-input"
+                                            maxLength={60}
+                                            placeholder={DEFAULT_BECA_1}
+                                            value={formData.nombreBeca1}
+                                            onChange={handleInputChange}
+                                        />
+                                        <span className="fed-field-preview">
+                                            Se verá como: <strong>Becado {(formData.nombreBeca1 || '').trim() || DEFAULT_BECA_1}</strong>
+                                        </span>
+                                    </div>
+                                    <div className="form-group">
+                                        <label>Beca 2 (ej. SDN, SENADE, Comité)</label>
+                                        <input
+                                            type="text"
+                                            name="nombreBeca2"
+                                            className="form-input"
+                                            maxLength={60}
+                                            placeholder={DEFAULT_BECA_2}
+                                            value={formData.nombreBeca2}
+                                            onChange={handleInputChange}
+                                        />
+                                        <span className="fed-field-preview">
+                                            Se verá como: <strong>Becado {(formData.nombreBeca2 || '').trim() || DEFAULT_BECA_2}</strong>
+                                        </span>
+                                    </div>
+                                </div>
+                            </section>
                         </div>
                     </form>
                 ) : (
@@ -324,6 +394,22 @@ const FederacionDetalles = () => {
                                     <FieldRow icon={CreditCard} label="Nº cuenta / CBU" value={federacion.numeroCuenta} />
                                     <FieldRow icon={User} label="Titular" value={federacion.titularCuenta} />
                                     <FieldRow icon={Mail} label="Email cobro" value={federacion.emailCobro} />
+                                </div>
+                            </section>
+
+                            <section className="fed-grid-span">
+                                <h3 className="fed-section-title">Configuración — Becas</h3>
+                                <div className="fed-fields fed-fields--two-col">
+                                    <FieldRow
+                                        icon={Award}
+                                        label="Etiqueta Beca 1"
+                                        value={`Becado ${federacion.nombreBeca1 || federacion.NombreBeca1 || DEFAULT_BECA_1}`}
+                                    />
+                                    <FieldRow
+                                        icon={Award}
+                                        label="Etiqueta Beca 2"
+                                        value={`Becado ${federacion.nombreBeca2 || federacion.NombreBeca2 || DEFAULT_BECA_2}`}
+                                    />
                                 </div>
                             </section>
                         </div>

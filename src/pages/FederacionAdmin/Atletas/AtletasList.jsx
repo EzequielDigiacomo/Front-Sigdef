@@ -263,28 +263,9 @@ const AtletasList = () => {
             }
 
             // Fallback: usar /Atleta completo con paginación client-side
+            // El backend ya filtra por IdFederacion cuando se envía ?idFederacion= (TenantProvider)
             const allAtletas = await api.get(withFederationScope('/Atleta', fedId));
             let atletasArray = Array.isArray(allAtletas) ? allAtletas : [];
-
-            // Si estamos en modo SuperAdmin (fedId presente), filtramos por federación
-            // NOTA: el backend de SIGDEF no expone un filtro por federación en /Atleta
-            // así que hacemos el filtrado client-side usando los clubes de la federación.
-            if (fedId) {
-                try {
-                    const clubesFed = await api.get('/Club');
-                    const clubIdsFed = (Array.isArray(clubesFed) ? clubesFed : [])
-                        .filter(c => String(c.idFederacion ?? c.federacionId ?? '') === String(fedId))
-                        .map((c) => getClubId(c, { allowBareId: true }));
-                    // Si no hay clubes con idFederacion, mostramos todos (datos no tienen el campo)
-                    if (clubIdsFed.length > 0) {
-                        atletasArray = atletasArray.filter((a) =>
-                            clubIdsFed.some((cid) => sameClubId(a, cid))
-                        );
-                    }
-                } catch (filterErr) {
-                    console.warn('No se pudo filtrar atletas por federación:', filterErr);
-                }
-            }
 
             // Normalizar campos
             const normalized = atletasArray.map(a => {
@@ -770,6 +751,7 @@ const AtletasList = () => {
                 onClose={handleCloseModal}
                 athlete={selectedAtleta}
                 onRefresh={loadAtletas}
+                returnPath={fedId ? `/superadmin/federacion/${fedId}/atletas` : '/dashboard/atletas'}
             />
 
             {/* Document Upload Modal */}

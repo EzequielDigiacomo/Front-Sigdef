@@ -69,13 +69,10 @@ const Sidebar = ({ isOpen, closeMobile, isCollapsed, toggleSidebar }) => {
                         >
                             <span className="nav-item-icon-wrap">
                                 <item.icon size={20} />
-                                {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                    <span className="nav-unread-dot" aria-label={`${item.badgeCount ?? unreadCount} pendientes`} />
-                                )}
                             </span>
                             <span className="nav-label">{item.label}</span>
                             {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                <span className="nav-unread-count">
+                                <span className="nav-unread-count" aria-label={`${item.badgeCount ?? unreadCount} pendientes`}>
                                     {(item.badgeCount ?? unreadCount) > 99 ? '99+' : (item.badgeCount ?? unreadCount)}
                                 </span>
                             )}

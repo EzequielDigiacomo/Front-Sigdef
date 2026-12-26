@@ -9,6 +9,7 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { CATEGORIA_MAP, SEXO_MAP } from '../../../utils/enums';
 import { validateRequiredFields } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
 import AtletaPendingPhotos, {
@@ -45,6 +46,7 @@ const resolveSexoId = (value) => {
 
 const EntrenadoresForm = () => {
     const { id, fedId } = useParams();
+    const { labelBecado1, labelBecado2 } = useFederacionConfig(fedId);
     const navigate = useNavigate();
     const location = useLocation();
     const [loading, setLoading] = useState(false);
@@ -586,7 +588,7 @@ const EntrenadoresForm = () => {
                                 id="enard"
                             />
                             <label htmlFor="enard">
-                                Becado ENARD
+                                {labelBecado1}
                             </label>
                         </div>
                         <div className="form-group checkbox-group">
@@ -598,7 +600,7 @@ const EntrenadoresForm = () => {
                                 id="sdn"
                             />
                             <label htmlFor="sdn">
-                                Becado SDN
+                                {labelBecado2}
                             </label>
                         </div>
                         <div className="form-group">

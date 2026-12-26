@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import Button from '../../../../components/common/Button';
 import { getCategoriaLabel } from '../../../../utils/enums';
+import useFederacionConfig from '../../../../hooks/useFederacionConfig';
 import './EntrenadorDetailModal.css';
 
 const Field = ({ icon: Icon, label, value, mono }) => (
@@ -39,6 +40,7 @@ const EntrenadorDetailModal = ({
     returnPath,
 }) => {
     const navigate = useNavigate();
+    const { nombreBeca1, nombreBeca2 } = useFederacionConfig(fedId);
     if (!isOpen || !entrenador) return null;
 
     const id = entrenador.idPersona || entrenador.id;
@@ -124,8 +126,8 @@ const EntrenadorDetailModal = ({
                                 <div className="edm-field-body">
                                     <span className="edm-field-label">Estado</span>
                                     <div className="edm-chips">
-                                        <Chip ok={becadoEnard}>ENARD {becadoEnard ? 'Sí' : 'No'}</Chip>
-                                        <Chip ok={becadoSdn}>SND {becadoSdn ? 'Sí' : 'No'}</Chip>
+                                        <Chip ok={becadoEnard}>{nombreBeca1} {becadoEnard ? 'Sí' : 'No'}</Chip>
+                                        <Chip ok={becadoSdn}>{nombreBeca2} {becadoSdn ? 'Sí' : 'No'}</Chip>
                                         <Chip ok={apto}>Apto {apto ? 'Sí' : 'No'}</Chip>
                                     </div>
                                 </div>

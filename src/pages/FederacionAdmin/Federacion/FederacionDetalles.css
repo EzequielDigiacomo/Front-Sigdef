@@ -86,6 +86,35 @@
     gap: 0.95rem 1.35rem;
 }
 
+.fed-grid-span {
+    grid-column: 1 / -1;
+    padding-top: 0.65rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.fed-fields--two-col {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 0.75rem !important;
+}
+
+.fed-section-hint {
+    margin: -0.2rem 0 0.55rem;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    line-height: 1.35;
+}
+
+.fed-field-preview {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    margin-top: 0.1rem;
+}
+
+.fed-field-preview strong {
+    color: var(--text-primary);
+}
+
 .fed-section-title {
     margin: 0 0 0.45rem;
     font-size: 0.72rem;
@@ -207,7 +236,8 @@
 
 @media (max-width: 720px) {
     .fed-grid,
-    .fed-form-grid {
+    .fed-form-grid,
+    .fed-fields--two-col {
         grid-template-columns: 1fr;
     }
 

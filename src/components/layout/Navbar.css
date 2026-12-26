@@ -116,11 +116,21 @@
     position: relative;
     top: 0;
     right: 0;
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
     background: var(--danger, #ef4444);
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: none;
     flex-shrink: 0;
+    box-sizing: border-box;
 }
 
 .navbar-right {

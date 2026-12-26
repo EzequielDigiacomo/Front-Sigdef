@@ -11,6 +11,7 @@ import Modal from '../../../components/common/Modal';
 import AtletaDetailModal from '../Atletas/components/AtletaDetailModal';
 import { getCategoriaLabel, getEstadoPagoColor, getEstadoPagoLabel } from '../../../utils/enums';
 import { pick, getClubId, sameClubId } from '../../../utils/apiHelpers';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import './ClubDetalles.css';
 
 const ATLETAS_PAGE_SIZE = 12;
@@ -75,6 +76,7 @@ const formatCategoriaAtleta = (atleta) => {
 
 const ClubDetalles = () => {
     const { id, fedId } = useParams();
+    const { nombreBeca1, nombreBeca2 } = useFederacionConfig(fedId);
     const isSuperAdminView = Boolean(fedId);
     const navigate = useNavigate();
     const [club, setClub] = useState(null);
@@ -465,8 +467,8 @@ const ClubDetalles = () => {
                                     <th>Nombre</th>
                                     <th>Licencia</th>
                                     <th>Categoría</th>
-                                    <th>ENARD</th>
-                                    <th>SDN</th>
+                                    <th>{nombreBeca1}</th>
+                                    <th>{nombreBeca2}</th>
                                 </tr>
                             </thead>
                             <tbody>

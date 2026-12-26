@@ -153,6 +153,100 @@ textarea.form-input.error {
     box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.25) !important;
 }
 
+.compact-form .form-input.valid,
+.form-input.valid {
+    border-color: #22c55e !important;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2) !important;
+}
+
+.doc-check-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.15rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    font-weight: 500;
+}
+
+.doc-check-status svg {
+    flex-shrink: 0;
+}
+
+.doc-check-checking {
+    color: var(--text-secondary);
+}
+
+.doc-check-available {
+    color: #4ade80;
+}
+
+.doc-check-duplicate {
+    color: #f87171;
+}
+
+.doc-check-error {
+    color: #fbbf24;
+}
+
+.doc-check-spin {
+    animation: docCheckSpin 0.9s linear infinite;
+}
+
+@keyframes docCheckSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.compact-form .delegado-atleta-toggle {
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem !important;
+    margin-top: 0.35rem !important;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(30, 41, 59, 0.48) !important;
+}
+
+.compact-form .delegado-atleta-label {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 600 !important;
+}
+
+.compact-form .delegado-atleta-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.compact-form .delegado-atleta-pill.is-yes {
+    background: rgba(34, 197, 94, 0.18);
+    color: #4ade80;
+    border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.compact-form .delegado-atleta-pill.is-no {
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-secondary);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.compact-form .delegado-atleta-hint {
+    margin-left: auto;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
 .error-message {
     display: block;
     margin: 0.15rem 0 0;

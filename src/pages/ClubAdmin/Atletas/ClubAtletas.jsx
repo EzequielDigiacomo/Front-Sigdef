@@ -11,6 +11,7 @@ import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import DataTable from '../../../components/common/DataTable';
 import Pagination from '../../../components/common/Pagination';
 import { useDevice } from '../../../hooks/useDevice';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import MobileCard from '../../../components/common/MobileCard';
 import DocumentUploadModal from '../../../components/common/DocumentUploadModal';
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
@@ -45,6 +46,7 @@ const formatCategoria = (atleta) => {
 const ClubAtletas = () => {
     const { isNative } = useDevice();
     const { user } = useAuth();
+    const { nombreBeca1, nombreBeca2 } = useFederacionConfig();
     const navigate = useNavigate();
     const [atletas, setAtletas] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -884,8 +886,8 @@ const ClubAtletas = () => {
                                         <span className="label">Beca:</span>
                                         <span className="value">
                                             ${atletaDetails.montoBeca}
-                                            {atletaDetails.becadoEnard && ' (ENARD)'}
-                                            {atletaDetails.becadoSdn && ' (SDN)'}
+                                            {atletaDetails.becadoEnard && ` (${nombreBeca1})`}
+                                            {atletaDetails.becadoSdn && ` (${nombreBeca2})`}
                                         </span>
                                     </div>
                                 )}

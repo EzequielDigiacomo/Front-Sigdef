@@ -18,6 +18,12 @@ import AtletaPendingPhotos, {
     uploadPendingAtletaPhotos,
     formatPhotosUploadNote,
 } from '../../../components/forms/AtletaPendingPhotos';
+import DelegadoAtletaFields, {
+    emptyDelegadoAtletaData,
+    categoriaDesdeFechaNacimiento,
+    mapAtletaResponseToData,
+    buildAtletaPayloadFromDelegado,
+} from '../../../components/forms/DelegadoAtletaFields';
 import {
     mapPersonaToDelegadoForm as mapPersonaToForm,
     pickPersonaId,
@@ -36,6 +42,10 @@ const FIELD_LABELS = {
     telefono: 'Teléfono',
     direccion: 'Dirección',
     idClub: 'Club',
+    categoria: 'Categoría',
+    estadoPago: 'Estado de pago',
+    fechaVencimientoApto: 'Vencimiento apto médico',
+    montoBeca: 'Monto de beca',
 };
 
 const DelegadosForm = () => {
@@ -87,6 +97,8 @@ const DelegadosForm = () => {
         shouldNavigate: false,
     });
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
+    const [esAtleta, setEsAtleta] = useState(false);
+    const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
     const {
         fieldErrors,
         clearFieldError,
@@ -166,6 +178,7 @@ const DelegadosForm = () => {
                 if (personaExtra.documento || documento) {
                     setPersonaFound(true);
                 }
+                if (pid) await loadExistingAtleta(pid);
             }
         } catch (error) {
             showModal('Error', 'No se pudieron cargar los datos del delegado.', 'danger');
@@ -200,6 +213,34 @@ const DelegadosForm = () => {
         setModalConfig({ isOpen: true, title, message, type, shouldNavigate });
     };
 
+    const loadExistingAtleta = async (pid) => {
+        if (!pid) return;
+        try {
+            const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
+            if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
+                setEsAtleta(true);
+                setAtletaData(mapAtletaResponseToData(atletaRes));
+            }
+        } catch {
+            /* la persona aún no tiene ficha de atleta */
+        }
+    };
+
+    const handleToggleEsAtleta = (checked) => {
+        setEsAtleta(checked);
+        if (checked && !atletaData.categoria && formData.fechaNacimiento) {
+            setAtletaData((prev) => ({
+                ...prev,
+                categoria: categoriaDesdeFechaNacimiento(formData.fechaNacimiento),
+            }));
+        }
+    };
+
+    const handleAtletaChange = (name, value) => {
+        setAtletaData((prev) => ({ ...prev, [name]: value }));
+        clearFieldError(name);
+    };
+
     const handleModalClose = () => {
         const shouldNav = modalConfig.shouldNavigate;
         setModalConfig((prev) => ({ ...prev, isOpen: false, shouldNavigate: false }));
@@ -217,10 +258,11 @@ const DelegadosForm = () => {
         }));
         setParticipanteId(pid);
         setPersonaFound(true);
+        if (pid) loadExistingAtleta(pid);
         if (notify) {
             showModal(
                 'Persona encontrada',
-                'Se autocompletaron los datos. Podés asignarla como delegado aunque ya sea entrenador.',
+                'Se autocompletaron los datos. Podés asignarla como delegado aunque ya sea atleta o entrenador.',
                 'success'
             );
         }
@@ -317,6 +359,13 @@ const DelegadosForm = () => {
         const { name, value } = e.target;
         setFormData((prev) => ({ ...prev, [name]: value }));
         clearFieldError(name);
+
+        if (name === 'fechaNacimiento') {
+            const autoCat = categoriaDesdeFechaNacimiento(value);
+            if (autoCat) {
+                setAtletaData((prev) => ({ ...prev, categoria: autoCat }));
+            }
+        }
 
         if (name === 'documento') {
             clearPersonaLink();
@@ -422,6 +471,10 @@ const DelegadosForm = () => {
             clientErrors.documento = 'Ingresá al menos 7 dígitos del DNI.';
         }
 
+        if (esAtleta && !formData.fechaNacimiento) {
+            clientErrors.fechaNacimiento = 'La fecha de nacimiento es obligatoria si el delegado también es atleta.';
+        }
+
         if (Object.keys(clientErrors).length) {
             applyErrors(clientErrors);
             trackFormOutcome({
@@ -482,12 +535,27 @@ const DelegadosForm = () => {
                 }
             }
 
+            // 4) Ficha AtletaFederacion si se marcó "¿Es atleta? = Sí"
+            if (esAtleta && pid) {
+                await api.post(
+                    '/Atleta',
+                    buildAtletaPayloadFromDelegado({
+                        participanteId: pid,
+                        idClub: formData.idClub,
+                        idFederacion: formData.idFederacion,
+                        atletaData,
+                    })
+                );
+            }
+
             const photosNote = pid
                 ? formatPhotosUploadNote(await uploadPendingAtletaPhotos(pid, pendingPhotos))
                 : '';
-            const okMsg = `${personaFound || pid
-                ? 'Delegado guardado. La persona puede ser entrenador y delegado a la vez.'
-                : 'Delegado guardado correctamente.'}${photosNote}`;
+            const okMsg = `${esAtleta
+                ? 'Delegado y perfil de atleta guardados correctamente.'
+                : (personaFound || pid
+                    ? 'Delegado guardado. La persona puede ser atleta, entrenador y delegado a la vez.'
+                    : 'Delegado guardado correctamente.')}${photosNote}`;
             trackFormOutcome({
                 entity: 'Delegado',
                 outcome: 'ok',
@@ -581,7 +649,7 @@ const DelegadosForm = () => {
                             <FieldError message={fieldErrors.documento} />
                             {personaFound && !fieldErrors.documento && (
                                 <small className="form-hint" style={{ color: 'var(--primary, #3b82f6)' }}>
-                                    Persona existente encontrada (puede ser entrenador y también delegado).
+                                    Persona existente encontrada (puede ser atleta, entrenador y también delegado).
                                 </small>
                             )}
                         </div>
@@ -627,13 +695,14 @@ const DelegadosForm = () => {
                         </div>
 
                         <div className="form-group">
-                            <label>Fecha Nacimiento</label>
+                            <label>Fecha Nacimiento {esAtleta ? '*' : ''}</label>
                             <input
                                 type="date"
                                 name="fechaNacimiento"
                                 value={formData.fechaNacimiento}
                                 onChange={handleChange}
                                 className={`form-input ${fieldErrors.fechaNacimiento ? 'error' : ''}`}
+                                aria-invalid={!!fieldErrors.fechaNacimiento}
                             />
                             <FieldError message={fieldErrors.fechaNacimiento} />
                         </div>
@@ -678,7 +747,7 @@ const DelegadosForm = () => {
                             value={pendingPhotos}
                             onChange={setPendingPhotos}
                             forceAllowImages
-                            entityLabel="delegado"
+                            entityLabel={esAtleta ? 'delegado / atleta' : 'delegado'}
                         />
 
                         <h3 className="form-section-title">Datos del Delegado</h3>
@@ -726,6 +795,16 @@ const DelegadosForm = () => {
                                 <option value={3}>Delegado Club</option>
                             </select>
                         </div>
+
+                        <DelegadoAtletaFields
+                            esAtleta={esAtleta}
+                            onToggleEsAtleta={handleToggleEsAtleta}
+                            atletaData={atletaData}
+                            onChangeAtleta={handleAtletaChange}
+                            fieldErrors={fieldErrors}
+                            idPrefix="fed-del"
+                            fedId={fedId}
+                        />
                     </div>
 
                     <div className="form-actions">

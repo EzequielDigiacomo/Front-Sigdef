@@ -46,35 +46,47 @@ const Navbar = ({ toggleSidebar, hideSidebarToggle }) => {
 
             <div className="navbar-center desktop-only">
                 <div className="nav-row">
-                    {navItems.slice(0, 8).map((item) => (
-                        <NavLink
-                            key={item.path}
-                            to={item.path}
-                            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            title={item.label}
-                            end={item.path === '/dashboard'}
-                        >
-                            <span className="nav-label">{item.label}</span>
-                            {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                <span className="nav-unread-dot" aria-label={`${item.badgeCount ?? unreadCount} pendientes`} />
-                            )}
-                        </NavLink>
-                    ))}
+                    {navItems.slice(0, 8).map((item) => {
+                        const badgeCount = item.badgeCount ?? unreadCount;
+                        const showCount = item.showBadge && (item.hasBadge ?? hasUnread) && badgeCount > 0;
+                        return (
+                            <NavLink
+                                key={item.path}
+                                to={item.path}
+                                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                                title={item.label}
+                                end={item.path === '/dashboard'}
+                            >
+                                <span className="nav-label">{item.label}</span>
+                                {showCount && (
+                                    <span className="nav-unread-dot" aria-label={`${badgeCount} pendientes`}>
+                                        {badgeCount > 99 ? '99+' : badgeCount}
+                                    </span>
+                                )}
+                            </NavLink>
+                        );
+                    })}
                 </div>
                 <div className="nav-row">
-                    {navItems.slice(8).map((item) => (
-                        <NavLink
-                            key={item.path}
-                            to={item.path}
-                            className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
-                            title={item.label}
-                        >
-                            <span className="nav-label">{item.label}</span>
-                            {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                <span className="nav-unread-dot" aria-label={`${item.badgeCount ?? unreadCount} pendientes`} />
-                            )}
-                        </NavLink>
-                    ))}
+                    {navItems.slice(8).map((item) => {
+                        const badgeCount = item.badgeCount ?? unreadCount;
+                        const showCount = item.showBadge && (item.hasBadge ?? hasUnread) && badgeCount > 0;
+                        return (
+                            <NavLink
+                                key={item.path}
+                                to={item.path}
+                                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                                title={item.label}
+                            >
+                                <span className="nav-label">{item.label}</span>
+                                {showCount && (
+                                    <span className="nav-unread-dot" aria-label={`${badgeCount} pendientes`}>
+                                        {badgeCount > 99 ? '99+' : badgeCount}
+                                    </span>
+                                )}
+                            </NavLink>
+                        );
+                    })}
                 </div>
             </div>
 

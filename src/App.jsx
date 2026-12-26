@@ -342,6 +342,7 @@ function App() {
               <Route path="federacion/:fedId/tutores/:id/edit" element={<TutoresForm />} />
               <Route path="federacion/:fedId/pagos" element={<PagosClubes />} />
               <Route path="federacion/:fedId/registro-inscripciones" element={<RegistroInscripciones modo="admin" />} />
+              <Route path="federacion/:fedId/federacion" element={<FederacionDetalles />} />
               <Route path="federacion/:fedId/traspasos" element={<TraspasosBandeja />} />
               <Route path="federacion/:fedId/traspasos/periodos" element={<PeriodosTraspaso />} />
               <Route path="federacion/:fedId/traspasos/:id" element={<TraspasoDetalle />} />

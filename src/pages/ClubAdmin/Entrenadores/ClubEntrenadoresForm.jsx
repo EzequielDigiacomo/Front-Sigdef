@@ -10,6 +10,7 @@ import { CATEGORIA_MAP, SEXO_MAP } from '../../../utils/enums';
 import '../Atletas/ClubAtletas.css';
 import { validateRequiredFields } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import FieldError from '../../../components/forms/FieldError';
 import FormErrorsBanner from '../../../components/forms/FormErrorsBanner';
 import AtletaPendingPhotos, {
@@ -39,6 +40,7 @@ const FIELD_LABELS = {
 const ClubEntrenadoresForm = () => {
     const { id } = useParams();
     const { user } = useAuth();
+    const { labelBecado1, labelBecado2 } = useFederacionConfig();
     const navigate = useNavigate();
     const location = useLocation();
     const [loading, setLoading] = useState(false);
@@ -394,11 +396,11 @@ const ClubEntrenadoresForm = () => {
                         <h3 className="form-section-title">Becas</h3>
                         <div className="form-group checkbox-group">
                             <input type="checkbox" name="becadoEnard" checked={formData.becadoEnard} onChange={handleChange} id="enard" />
-                            <label htmlFor="enard">Becado ENARD</label>
+                            <label htmlFor="enard">{labelBecado1}</label>
                         </div>
                         <div className="form-group checkbox-group">
                             <input type="checkbox" name="becadoSdn" checked={formData.becadoSdn} onChange={handleChange} id="sdn" />
-                            <label htmlFor="sdn">Becado SDN</label>
+                            <label htmlFor="sdn">{labelBecado2}</label>
                         </div>
                         <div className="form-group">
                             <label>Monto Beca</label>

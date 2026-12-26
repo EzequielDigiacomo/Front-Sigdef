@@ -16,11 +16,13 @@ import DocumentViewerModal from '../../../components/common/DocumentViewerModal'
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import AtletaDetailModal from '../Atletas/components/AtletaDetailModal';
 import EntrenadorDetailModal from '../Entrenadores/components/EntrenadorDetailModal';
+import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import './SeleccionCategoriaDetalle.css';
 import './EntrenadorSeleccion.css';
 
 const SeleccionCategoriaDetalle = () => {
     const { categoryId, fedId } = useParams();
+    const { nombreBeca1, nombreBeca2 } = useFederacionConfig(fedId);
     const navigate = useNavigate();
     const [athletes, setAthletes] = useState([]);
     const [coaches, setCoaches] = useState([]);
@@ -304,7 +306,7 @@ const SeleccionCategoriaDetalle = () => {
         { label: 'Club', key: 'nombreClub', render: (val) => val || 'Sin Club' },
         { label: 'Email', key: 'email', render: (val) => val || '-' },
         {
-            label: 'Beca ENARD',
+            label: `Beca ${nombreBeca1}`,
             key: 'becadoEnard',
             render: (val) => val ? (
                 <span className="badge badge-success">SÍ</span>
@@ -313,7 +315,7 @@ const SeleccionCategoriaDetalle = () => {
             )
         },
         {
-            label: 'Beca SND',
+            label: `Beca ${nombreBeca2}`,
             key: 'becadoSdn',
             render: (val) => val ? (
                 <span className="badge badge-success">SÍ</span>

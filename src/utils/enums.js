@@ -141,15 +141,75 @@ export const getCategoriaLabel = (value) => {
     return 'Desconocido';
 };
 
+const normalizeCategoriaKey = (text) =>
+    String(text || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '');
+
+const CATEGORIA_NAME_TO_ENUM_ID = {
+    preinfantil: 1,
+    infantil: 2,
+    menor: 3,
+    menores: 3,
+    cadete: 4,
+    junior: 5,
+    sub21: 6,
+    sub23: 7,
+    senior: 8,
+    mastera: 9,
+};
+
+/** Mapea un nombre del catálogo (ej. "Sub-23", "Pre-Infantil", "Menor", "Senior") al ID del enum SIGDEF (1-9). */
+export const mapCategoriaNombreToEnumId = (nombre) => {
+    if (!nombre || typeof nombre !== 'string') return null;
+    return CATEGORIA_NAME_TO_ENUM_ID[normalizeCategoriaKey(nombre)] ?? null;
+};
+
 /** Normaliza id de categoría de selección (1-9) desde string/number. */
 export const normalizeCategoriaId = (value) => {
     if (value == null || value === '' || value === '0' || value === 0) return null;
     if (typeof value === 'string' && CATEGORIA_MAP[value] === undefined) {
+        const mapped = mapCategoriaNombreToEnumId(value);
+        if (mapped != null) return mapped;
         const byLabel = Object.entries(CATEGORIA_MAP).find(([, label]) => label === value);
         if (byLabel) return parseInt(byLabel[0], 10);
     }
     const n = parseInt(value, 10);
     return Number.isFinite(n) && n > 0 && CATEGORIA_MAP[n] ? n : null;
+};
+
+/**
+ * Resuelve la categoría visible del atleta con la misma prioridad que la grilla:
+ * 1) `categoriaNombre` (catálogo SportTrack), 2) `categoria` (enum SIGDEF).
+ */
+export const resolveAtletaCategoria = (atleta) => {
+    const rawNombre = (atleta?.categoriaNombre ?? atleta?.CategoriaNombre ?? '').trim();
+    const rawEnum = normalizeCategoriaId(atleta?.categoria ?? atleta?.Categoria);
+
+    if (rawNombre) {
+        const mappedFromNombre = mapCategoriaNombreToEnumId(rawNombre);
+        return {
+            enumId: mappedFromNombre ?? rawEnum,
+            displayLabel: rawNombre,
+            isCatalogOnly: mappedFromNombre == null,
+        };
+    }
+
+    if (rawEnum != null) {
+        return {
+            enumId: rawEnum,
+            displayLabel: getCategoriaLabel(rawEnum),
+            isCatalogOnly: false,
+        };
+    }
+
+    return {
+        enumId: null,
+        displayLabel: null,
+        isCatalogOnly: false,
+    };
 };
 export const getCategoriaEdadLabel = (value) => CATEGORIA_EDAD_MAP[value] ?? 'Desconocido';
 export const getDistanciaLabel = (value) => DISTANCIA_REGATA_MAP[value] ?? 'Desconocido';

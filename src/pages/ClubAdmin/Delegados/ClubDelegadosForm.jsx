@@ -18,6 +18,12 @@ import AtletaPendingPhotos, {
     uploadPendingAtletaPhotos,
     formatPhotosUploadNote,
 } from '../../../components/forms/AtletaPendingPhotos';
+import DelegadoAtletaFields, {
+    emptyDelegadoAtletaData,
+    categoriaDesdeFechaNacimiento,
+    mapAtletaResponseToData,
+    buildAtletaPayloadFromDelegado,
+} from '../../../components/forms/DelegadoAtletaFields';
 import {
     mapPersonaToDelegadoForm,
     pickPersonaId,
@@ -35,6 +41,10 @@ const FIELD_LABELS = {
     email: 'Email',
     telefono: 'Teléfono',
     direccion: 'Dirección',
+    categoria: 'Categoría',
+    estadoPago: 'Estado de pago',
+    fechaVencimientoApto: 'Vencimiento apto médico',
+    montoBeca: 'Monto de beca',
 };
 
 const ClubDelegadosForm = () => {
@@ -73,6 +83,8 @@ const ClubDelegadosForm = () => {
     const [participanteId, setParticipanteId] = useState(null);
     const [personaFound, setPersonaFound] = useState(false);
     const [pendingPhotos, setPendingPhotos] = useState(emptyAtletaPendingPhotos);
+    const [esAtleta, setEsAtleta] = useState(false);
+    const [atletaData, setAtletaData] = useState(emptyDelegadoAtletaData);
     const searchTimer = useRef(null);
     const {
         fieldErrors,
@@ -93,6 +105,34 @@ const ClubDelegadosForm = () => {
 
     const showModal = (title, message, type = 'info', shouldNavigate = false) => {
         setModalConfig({ isOpen: true, title, message, type, shouldNavigate });
+    };
+
+    const loadExistingAtleta = async (pid) => {
+        if (!pid) return;
+        try {
+            const atletaRes = await api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true });
+            if (atletaRes && (atletaRes.participanteId || atletaRes.ParticipanteId || atletaRes.idPersona)) {
+                setEsAtleta(true);
+                setAtletaData(mapAtletaResponseToData(atletaRes));
+            }
+        } catch {
+            /* la persona aún no tiene ficha de atleta */
+        }
+    };
+
+    const handleToggleEsAtleta = (checked) => {
+        setEsAtleta(checked);
+        if (checked && !atletaData.categoria && formData.fechaNacimiento) {
+            setAtletaData((prev) => ({
+                ...prev,
+                categoria: categoriaDesdeFechaNacimiento(formData.fechaNacimiento),
+            }));
+        }
+    };
+
+    const handleAtletaChange = (name, value) => {
+        setAtletaData((prev) => ({ ...prev, [name]: value }));
+        clearFieldError(name);
     };
 
     useEffect(() => {
@@ -164,6 +204,7 @@ const ClubDelegadosForm = () => {
             });
             setParticipanteId(pid || null);
             if (personaExtra.documento || documento) setPersonaFound(true);
+            if (pid) await loadExistingAtleta(pid);
         } catch (error) {
             console.error('Error cargando delegado:', error);
             showModal('Error', 'Error al cargar los datos del delegado.', 'danger', true);
@@ -178,6 +219,13 @@ const ClubDelegadosForm = () => {
         }));
         clearFieldError(name);
 
+        if (name === 'fechaNacimiento') {
+            const autoCat = categoriaDesdeFechaNacimiento(value);
+            if (autoCat) {
+                setAtletaData((prev) => ({ ...prev, categoria: autoCat }));
+            }
+        }
+
         if (name === 'documento' && !id) {
             setPersonaFound(false);
             setParticipanteId(null);
@@ -190,7 +238,8 @@ const ClubDelegadosForm = () => {
     };
 
     const buscarPersonaPorDni = async (docOverride, notify = true) => {
-        const documento = String(docOverride ?? formData.documento ?? '').trim();
+        const rawDoc = typeof docOverride === 'string' ? docOverride : formData.documento;
+        const documento = String(rawDoc ?? '').replace(/[\s.]/g, '').trim();
         if (documento.length < 7) return;
         try {
             const persona = await api.get(`/Persona/documento/${encodeURIComponent(documento)}`, { silentErrors: true });
@@ -209,10 +258,12 @@ const ClubDelegadosForm = () => {
                 telefono: persona.telefono || persona.Telefono || '',
                 direccion: persona.direccion || persona.Direccion || '',
             }));
-            setParticipanteId(persona.participanteId ?? persona.ParticipanteId ?? persona.idPersona ?? persona.IdPersona);
+            const foundPid = persona.participanteId ?? persona.ParticipanteId ?? persona.idPersona ?? persona.IdPersona;
+            setParticipanteId(foundPid);
             setPersonaFound(true);
+            await loadExistingAtleta(foundPid);
             if (notify) {
-                showModal('Persona encontrada', 'Datos autocompletados. Puede ser entrenador y también delegado.', 'success');
+                showModal('Persona encontrada', 'Datos autocompletados. Puede ser atleta, entrenador y delegado a la vez.', 'success');
             }
         } catch (err) {
             const msg = err?.message || '';
@@ -334,14 +385,28 @@ const ClubDelegadosForm = () => {
                     idClub: parseInt(clubId, 10),
                     IdClub: parseInt(clubId, 10),
                 }).catch(() => {});
+
+                if (esAtleta) {
+                    await api.post(
+                        '/Atleta',
+                        buildAtletaPayloadFromDelegado({
+                            participanteId: pid,
+                            idClub: clubId,
+                            idFederacion: formData.idFederacion || user?.idFederacion || null,
+                            atletaData,
+                        })
+                    );
+                }
             }
 
             const photosNote = pid
                 ? formatPhotosUploadNote(await uploadPendingAtletaPhotos(pid, pendingPhotos))
                 : '';
-            const okMsg = `${personaFound
-                ? 'Delegado guardado. La persona puede ser entrenador y delegado a la vez.'
-                : 'Delegado guardado correctamente.'}${photosNote}`;
+            const okMsg = `${esAtleta
+                ? 'Delegado y perfil de atleta guardados correctamente. La ficha de atleta quedará sujeta a revisión federativa si es nueva.'
+                : (personaFound
+                    ? 'Delegado guardado. La persona puede ser atleta, entrenador y delegado a la vez.'
+                    : 'Delegado guardado correctamente.')}${photosNote}`;
             trackFormOutcome({
                 entity: 'Delegado',
                 outcome: 'ok',
@@ -467,7 +532,16 @@ const ClubDelegadosForm = () => {
                         <AtletaPendingPhotos
                             value={pendingPhotos}
                             onChange={setPendingPhotos}
-                            entityLabel="delegado"
+                            entityLabel={esAtleta ? 'delegado / atleta' : 'delegado'}
+                        />
+
+                        <DelegadoAtletaFields
+                            esAtleta={esAtleta}
+                            onToggleEsAtleta={handleToggleEsAtleta}
+                            atletaData={atletaData}
+                            onChangeAtleta={handleAtletaChange}
+                            fieldErrors={fieldErrors}
+                            idPrefix="club-del"
                         />
                     </div>
 

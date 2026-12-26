@@ -1,17 +1,70 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../../services/api';
+import Card from '../../components/common/Card';
+import AtletasCupoBar from '../../components/common/AtletasCupoBar';
 import {
-    ArrowLeft, Users, Shield, DollarSign, Award, Briefcase,
-    UserCheck, Lock, Eye, AlertCircle, Building2, ClipboardList, ArrowRightLeft, Key,
-    ClipboardCheck, ShieldCheck,
+    ArrowLeft, Users, Shield, DollarSign, Award, Trophy, Briefcase,
+    UserCheck, Eye, AlertCircle, AlertTriangle, ClipboardList, ArrowRightLeft,
+    KeyRound, ClipboardCheck, ShieldCheck, Activity, UserPlus,
+    ChevronLeft, ChevronRight,
 } from 'lucide-react';
-import { withFederationScope, getClubFederationId, getClubId, pick } from '../../utils/apiHelpers';
+import { withFederationScope, pick } from '../../utils/apiHelpers';
 import { fetchPlanes } from '../../services/saasService';
 import { normalizePlan } from '../../utils/planHelpers';
-import AtletasCupoBar from '../../components/common/AtletasCupoBar';
+import FichajeService from '../../services/fichajeService';
+import { formatAuditFriendlyTitle } from '../../utils/auditDisplay';
+import '../Dashboard.css';
 
-// Banner visual que recuerda que el SuperAdmin está viendo una federación ajena
+const ACTIVITY_PAGE_SIZE = 5;
+
+const formatFechaHora = (fecha) => {
+    if (!fecha) return '—';
+    const d = new Date(fecha);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+    });
+};
+
+const formatFechaHoraCompact = (fecha) => {
+    if (!fecha) return '—';
+    const d = new Date(fecha);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleString('es-AR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+    });
+};
+
+const isSecurityEvent = (accion = '') => {
+    const upper = accion.toUpperCase();
+    return upper.includes('FAILED')
+        || upper.includes('BLOCK')
+        || upper.includes('LOCKED')
+        || upper.includes('ERROR');
+};
+
+const isAuthEvent = (accion = '') => {
+    const upper = accion.toUpperCase();
+    return upper.includes('LOGIN') || upper.includes('LOGOUT') || upper.includes('AUTH');
+};
+
+const getRowIcon = (accion) => {
+    if (isSecurityEvent(accion)) return AlertTriangle;
+    if (isAuthEvent(accion)) return KeyRound;
+    if (String(accion).toUpperCase().includes('CREATE')) return UserPlus;
+    return Activity;
+};
+
+// Banner visual que recuerda que el SuperAdmin está viendo una federación específica
 const SuperAdminContextBanner = ({ federacionNombre, onBack }) => (
     <div style={{
         background: 'linear-gradient(135deg, rgba(59,130,246,0.15) 0%, rgba(139,92,246,0.1) 100%)',
@@ -23,14 +76,15 @@ const SuperAdminContextBanner = ({ federacionNombre, onBack }) => (
         justifyContent: 'space-between',
         flexWrap: 'wrap',
         gap: '0.75rem',
-        marginBottom: '1.75rem'
+        marginBottom: '1.25rem',
     }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{
                 background: 'rgba(59,130,246,0.2)',
                 borderRadius: '8px',
                 padding: '0.4rem',
-                color: '#60a5fa'
+                color: '#60a5fa',
+                display: 'inline-flex',
             }}>
                 <Eye size={18} />
             </div>
@@ -44,6 +98,7 @@ const SuperAdminContextBanner = ({ federacionNombre, onBack }) => (
             </div>
         </div>
         <button
+            type="button"
             onClick={onBack}
             style={{
                 display: 'flex', alignItems: 'center', gap: '0.4rem',
@@ -55,88 +110,14 @@ const SuperAdminContextBanner = ({ federacionNombre, onBack }) => (
                 cursor: 'pointer',
                 fontSize: '0.85rem',
                 fontWeight: '600',
-                transition: 'all 0.2s ease'
+                transition: 'all 0.2s ease',
             }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.13)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.13)'; e.currentTarget.style.color = 'var(--text-primary)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,255,255,0.08)'; e.currentTarget.style.color = 'var(--text-secondary)'; }}
         >
             <ArrowLeft size={16} />
             Volver al Panel Global
         </button>
-    </div>
-);
-
-// Tarjeta KPI pequeña
-const StatCard = ({ label, value, icon: Icon, color, onClick }) => (
-    <div
-        className="glass-panel"
-        onClick={onClick}
-        style={{
-            padding: '1.25rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            cursor: onClick ? 'pointer' : 'default',
-            transition: 'var(--transition)',
-            border: '1px solid var(--border-color)'
-        }}
-        onMouseEnter={e => { if (onClick) e.currentTarget.style.borderColor = color; }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--border-color)'; }}
-    >
-        <div style={{
-            backgroundColor: `${color}20`,
-            color: color,
-            padding: '0.75rem',
-            borderRadius: 'var(--radius-md)',
-            flexShrink: 0
-        }}>
-            <Icon size={22} />
-        </div>
-        <div>
-            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.82rem', fontWeight: '600' }}>{label}</p>
-            <h3 style={{ margin: '0.2rem 0 0 0', fontSize: '1.6rem', fontWeight: '800', color: 'var(--text-primary)' }}>
-                {value ?? '—'}
-            </h3>
-        </div>
-    </div>
-);
-
-// Módulo de navegación
-const ModuleCard = ({ label, icon: Icon, color, description, onClick }) => (
-    <div
-        className="glass-panel"
-        onClick={onClick}
-        style={{
-            padding: '1.25rem',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            border: '1px solid var(--border-color)',
-            transition: 'var(--transition)'
-        }}
-        onMouseEnter={e => {
-            e.currentTarget.style.borderColor = color;
-            e.currentTarget.style.transform = 'translateY(-2px)';
-        }}
-        onMouseLeave={e => {
-            e.currentTarget.style.borderColor = 'var(--border-color)';
-            e.currentTarget.style.transform = 'translateY(0)';
-        }}
-    >
-        <div style={{
-            backgroundColor: `${color}18`,
-            color: color,
-            padding: '0.8rem',
-            borderRadius: 'var(--radius-md)',
-            flexShrink: 0
-        }}>
-            <Icon size={24} />
-        </div>
-        <div>
-            <h4 style={{ margin: 0, fontWeight: '700', color: 'var(--text-primary)', fontSize: '0.95rem' }}>{label}</h4>
-            <p style={{ margin: '0.15rem 0 0 0', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{description}</p>
-        </div>
     </div>
 );
 
@@ -146,190 +127,361 @@ const FederacionView = () => {
 
     const [loading, setLoading] = useState(true);
     const [federacion, setFederacion] = useState(null);
-    const [stats, setStats] = useState({ atletas: null, clubes: null, deuda: null });
+    const [atletasActual, setAtletasActual] = useState(0);
     const [cupo, setCupo] = useState({ maxAtletas: -1, planNombre: '' });
     const [error, setError] = useState(null);
 
+    const [actividad, setActividad] = useState([]);
+    const [activityPage, setActivityPage] = useState(1);
+    const [activityTotalCount, setActivityTotalCount] = useState(0);
+    const [activityTotalPages, setActivityTotalPages] = useState(1);
+    const [activityLoading, setActivityLoading] = useState(true);
+
+    const basePath = `/superadmin/federacion/${fedId}`;
+
+    const [stats, setStats] = useState([
+        { label: 'Total Atletas', value: '...', icon: Users, color: 'var(--primary)', section: 'atletas' },
+        { label: 'Clubes Registrados', value: '...', icon: Shield, color: 'var(--success)', section: 'clubes' },
+        { label: 'Atletas con Deuda', value: '...', icon: DollarSign, color: 'var(--danger)', section: 'atletas?filter=deuda' },
+        { label: 'Altas pendientes', value: '...', icon: ClipboardCheck, color: 'var(--warning)', section: 'solicitudes' },
+        { label: 'Habilitados', value: '...', icon: ShieldCheck, color: '#0ea5e9', section: 'padron' },
+        { label: 'Aptos por vencer', value: '...', icon: AlertTriangle, color: '#f59e0b', section: 'padron' },
+    ]);
+
     useEffect(() => {
-        if (!fedId) return;
-        fetchData();
+        setActivityPage(1);
     }, [fedId]);
 
-    const fetchData = async () => {
-        setLoading(true);
-        setError(null);
-        try {
-            // Cargar federación + datos de la fed en paralelo
-            const [fedData, atletasData, clubesData, planesData] = await Promise.all([
-                api.get(`/Federaciones/${fedId}`).catch(() => null),
-                api.get(withFederationScope('/Atleta', fedId)).catch(() => []),
-                api.get(withFederationScope('/Clubes', fedId)).catch(() => []),
-                fetchPlanes().catch(() => []),
-            ]);
+    useEffect(() => {
+        if (!fedId) return;
+        let cancelled = false;
 
-            setFederacion(fedData);
+        const fetchData = async () => {
+            setLoading(true);
+            setError(null);
+            try {
+                // El backend ya filtra por IdFederacion al pasar ?idFederacion= (TenantProvider)
+                const [fedData, atletasData, clubesData, resumen, planesData] = await Promise.all([
+                    api.get(`/Federaciones/${fedId}`).catch(() => null),
+                    api.get(withFederationScope('/Atleta', fedId)).catch(() => []),
+                    api.get(withFederationScope('/Club', fedId)).catch(() => []),
+                    FichajeService.getResumen(fedId).catch(() => null),
+                    fetchPlanes().catch(() => []),
+                ]);
 
-            let atletasArr = Array.isArray(atletasData) ? atletasData : [];
-            let clubesArr = Array.isArray(clubesData) ? clubesData : [];
+                if (cancelled) return;
 
-            // Filtrar clubes por federación (necesario porque SuperAdmin recibe todos)
-            clubesArr = clubesArr.filter(c =>
-                String(getClubFederationId(c) ?? '') === String(fedId)
-            );
-            
-            const clubIds = clubesArr.map((c) => getClubId(c, { allowBareId: true }));
+                setFederacion(fedData);
 
-            // Filtrar atletas (por idFederacion directo si existe, o por pertenecer a un club de la federación)
-            atletasArr = atletasArr.filter(a => {
-                const aFed = String(a.idFederacion ?? a.federacionId ?? a.FederacionId ?? '');
-                if (aFed === String(fedId)) return true;
-                const aClub = getClubId(a);
-                return clubIds.includes(aClub);
-            });
+                const atletasArr = Array.isArray(atletasData) ? atletasData : [];
+                const clubesArr = Array.isArray(clubesData) ? clubesData : [];
 
-            const planSaaSId = pick(fedData, 'planSaaSId', 'PlanSaaSId') ?? 1;
-            const rawPlan = (Array.isArray(planesData) ? planesData : [])
-                .find((p) => Number(pick(p, 'id', 'Id')) === Number(planSaaSId));
-            const plan = normalizePlan(rawPlan || { id: planSaaSId });
+                const totalAtletas = atletasArr.length;
+                const totalClubes = clubesArr.length;
+                const atletasConDeuda = atletasArr.filter((a) => (a.estadoPago ?? a.EstadoPago) === 2).length;
+                const pendientes = resumen?.pendientesFichaje ?? resumen?.PendientesFichaje ?? '—';
+                const habilitados = resumen?.habilitados ?? resumen?.Habilitados ?? '—';
+                const aptosPorVencer = resumen?.aptosPorVencer ?? resumen?.AptosPorVencer ?? '—';
 
-            setCupo({
-                maxAtletas: plan?.maxAtletas ?? -1,
-                planNombre: plan?.nombre || '',
-            });
+                const planSaaSId = pick(fedData, 'planSaaSId', 'PlanSaaSId') ?? 1;
+                const rawPlan = (Array.isArray(planesData) ? planesData : [])
+                    .find((p) => Number(pick(p, 'id', 'Id')) === Number(planSaaSId));
+                const plan = normalizePlan(rawPlan || { id: planSaaSId });
 
-            setStats({
-                atletas: atletasArr.length,
-                clubes: clubesArr.length,
-                deuda: atletasArr.filter(a => (a.estadoPago ?? a.EstadoPago) === 2).length
-            });
-        } catch (err) {
-            console.error('Error cargando datos de federación:', err);
-            setError('No se pudo cargar la información de esta federación.');
-        } finally {
-            setLoading(false);
-        }
-    };
+                setCupo({
+                    maxAtletas: plan?.maxAtletas ?? -1,
+                    planNombre: plan?.nombre || '',
+                });
+                setAtletasActual(totalAtletas);
+                setStats([
+                    { label: 'Total Atletas', value: totalAtletas, icon: Users, color: 'var(--primary)', section: 'atletas' },
+                    { label: 'Clubes Registrados', value: totalClubes, icon: Shield, color: 'var(--success)', section: 'clubes' },
+                    { label: 'Atletas con Deuda', value: atletasConDeuda, icon: DollarSign, color: 'var(--danger)', section: 'atletas?filter=deuda' },
+                    { label: 'Altas pendientes', value: pendientes, icon: ClipboardCheck, color: 'var(--warning)', section: 'solicitudes' },
+                    { label: 'Habilitados', value: habilitados, icon: ShieldCheck, color: '#0ea5e9', section: 'padron' },
+                    { label: 'Aptos por vencer', value: aptosPorVencer, icon: AlertTriangle, color: '#f59e0b', section: 'padron' },
+                ]);
+            } catch (err) {
+                if (cancelled) return;
+                console.error('Error cargando datos de federación:', err);
+                setError('No se pudo cargar la información de esta federación.');
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        };
 
-    const goTo = (section) => navigate(`/superadmin/federacion/${fedId}/${section}`);
+        fetchData();
+        return () => { cancelled = true; };
+    }, [fedId]);
+
+    useEffect(() => {
+        if (!fedId) return;
+        let cancelled = false;
+
+        const fetchActividad = async () => {
+            try {
+                setActivityLoading(true);
+                const data = await api.get(
+                    withFederationScope(
+                        `/Auditoria?pageNumber=${activityPage}&pageSize=${ACTIVITY_PAGE_SIZE}`,
+                        fedId
+                    )
+                );
+                if (cancelled) return;
+
+                const list = Array.isArray(data)
+                    ? data
+                    : (Array.isArray(data?.items) ? data.items : []);
+                const rows = list.map((log) => {
+                    const accion = log.accion ?? log.Accion ?? 'Evento';
+                    const detalle = log.detalle ?? log.Detalle ?? '';
+                    return {
+                        id: log.id ?? log.Id,
+                        fecha: log.fecha ?? log.Fecha,
+                        accion,
+                        titulo: formatAuditFriendlyTitle(accion, detalle),
+                        usuario: log.usuario ?? log.Usuario ?? 'Sistema',
+                    };
+                });
+
+                const totalCount = Number(data?.totalCount ?? rows.length) || 0;
+                const totalPages = Math.max(
+                    1,
+                    Number(data?.totalPages) || Math.ceil(totalCount / ACTIVITY_PAGE_SIZE) || 1
+                );
+                const serverPage = Number(data?.pageNumber) || activityPage;
+
+                setActividad(rows);
+                setActivityTotalCount(totalCount);
+                setActivityTotalPages(totalPages);
+                if (serverPage !== activityPage) setActivityPage(serverPage);
+            } catch (err) {
+                if (cancelled) return;
+                console.error('Error cargando actividad de federación:', err);
+                setActividad([]);
+                setActivityTotalCount(0);
+                setActivityTotalPages(1);
+            } finally {
+                if (!cancelled) setActivityLoading(false);
+            }
+        };
+
+        fetchActividad();
+        return () => { cancelled = true; };
+    }, [fedId, activityPage]);
+
+    const goTo = (section) => navigate(`${basePath}/${section}`);
     const goBack = () => navigate('/superadmin/federaciones');
 
-    const modules = [
-        { label: 'Atletas', icon: Users, color: '#3b82f6', description: 'Nómina y registro de atletas', section: 'atletas' },
-        { label: 'Solicitudes', icon: ClipboardCheck, color: '#f97316', description: 'Aprobar o rechazar altas de clubes', section: 'solicitudes' },
-        { label: 'Padrón', icon: ShieldCheck, color: '#0ea5e9', description: 'Atletas habilitados para la federación', section: 'padron' },
-        { label: 'Clubes', icon: Building2, color: '#10b981', description: 'Instituciones afiliadas', section: 'clubes' },
-        { label: 'Entrenadores', icon: Award, color: '#f59e0b', description: 'Técnicos de club y selección', section: 'entrenadores' },
-        { label: 'Selección Nacional', icon: Shield, color: '#8b5cf6', description: 'Selecciones nacionales por categoría', section: 'selecciones' },
-        { label: 'Delegados', icon: Briefcase, color: '#ef4444', description: 'Representantes de clubes', section: 'delegados' },
-        { label: 'Tutores', icon: UserCheck, color: '#ec4899', description: 'Tutoría de atletas menores', section: 'tutores' },
-        { label: 'Pagos', icon: DollarSign, color: '#06b6d4', description: 'Control de cuotas y transacciones', section: 'pagos' },
-        { label: 'Traspasos', icon: ArrowRightLeft, color: '#a855f7', description: 'Solicitudes y aprobación de traspasos', section: 'traspasos' },
-        { label: 'Registro Inscripciones', icon: ClipboardList, color: '#0ea5e9', description: 'Atletas inscriptos por evento y prueba', section: 'registro-inscripciones' },
-        { label: 'Logins', icon: Key, color: '#10b981', description: 'Credenciales y contraseñas de acceso', section: 'usuarios' },
+    const navCards = [
+        { label: 'Clubes', icon: Shield, section: 'clubes', color: '#3b82f6', description: 'Gestión de clubes y sedes' },
+        { label: 'Atletas', icon: Users, section: 'atletas', color: '#10b981', description: 'Listado y registro de atletas' },
+        { label: 'Solicitudes', icon: ClipboardCheck, section: 'solicitudes', color: '#f97316', description: 'Aprobar o rechazar altas de clubes' },
+        { label: 'Padrón', icon: ShieldCheck, section: 'padron', color: '#0ea5e9', description: 'Atletas habilitados para la federación' },
+        { label: 'Entrenadores', icon: Award, section: 'entrenadores', color: '#f59e0b', description: 'Técnicos de club y selección' },
+        { label: 'Selecciones', icon: Trophy, section: 'selecciones', color: '#8b5cf6', description: 'Selecciones nacionales por categoría' },
+        { label: 'Delegados', icon: Briefcase, section: 'delegados', color: '#ef4444', description: 'Representantes de clubes' },
+        { label: 'Tutores', icon: UserCheck, section: 'tutores', color: '#ec4899', description: 'Tutoría de atletas menores' },
+        { label: 'Pagos', icon: DollarSign, section: 'pagos', color: '#06b6d4', description: 'Control de cuotas y transacciones' },
+        { label: 'Traspasos', icon: ArrowRightLeft, section: 'traspasos', color: '#a855f7', description: 'Solicitudes y aprobación de traspasos' },
+        { label: 'Registro Inscripciones', icon: ClipboardList, section: 'registro-inscripciones', color: '#0ea5e9', description: 'Consulta de atletas inscriptos por prueba' },
+        { label: 'Federación', icon: Shield, section: 'federacion', color: '#64748b', description: 'Información institucional' },
+        { label: 'Logins & Usuarios', icon: KeyRound, section: 'usuarios', color: '#10b981', description: 'Credenciales, contraseñas y datos de acceso' },
     ];
-
-    if (loading) {
-        return (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '50vh', gap: '1rem' }}>
-                <div className="spinner" style={{ width: 44, height: 44, border: '4px solid var(--border-color)', borderTop: '4px solid var(--primary)', borderRadius: '50%', animation: 'spin 0.9s linear infinite' }} />
-                <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
-                <p style={{ color: 'var(--text-secondary)' }}>Cargando información de la federación...</p>
-            </div>
-        );
-    }
 
     if (error) {
         return (
-            <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--danger)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
-                <AlertCircle size={40} />
-                <p style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>{error}</p>
-                <button onClick={goBack} style={{ padding: '0.5rem 1.5rem', borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}>
-                    ← Volver
-                </button>
+            <div className="dashboard-container dashboard-compact">
+                <SuperAdminContextBanner federacionNombre={`Federación #${fedId}`} onBack={goBack} />
+                <div className="glass-panel" style={{ padding: '2rem', textAlign: 'center', color: 'var(--danger)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+                    <AlertCircle size={40} />
+                    <p style={{ fontWeight: 'bold', fontSize: '1.1rem' }}>{error}</p>
+                    <button
+                        type="button"
+                        onClick={goBack}
+                        style={{ padding: '0.5rem 1.5rem', borderRadius: '8px', background: 'var(--primary)', color: 'white', border: 'none', cursor: 'pointer' }}
+                    >
+                        ← Volver
+                    </button>
+                </div>
             </div>
         );
     }
 
-    const fedNombre = federacion?.nombre || federacion?.razonSocial || `Federación #${fedId}`;
+    const fedNombre = federacion?.nombre || federacion?.razonSocial || (loading ? 'Cargando...' : `Federación #${fedId}`);
+    const activityPageSafe = Math.min(activityPage, activityTotalPages);
 
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
-            {/* Banner contextual */}
+        <div className="dashboard-container dashboard-compact">
             <SuperAdminContextBanner federacionNombre={fedNombre} onBack={goBack} />
 
-            {/* Header */}
-            <div style={{
-                display: 'flex',
-                alignItems: 'flex-end',
-                justifyContent: 'space-between',
-                gap: '1rem 1.5rem',
-                flexWrap: 'wrap',
-            }}>
-                <div style={{ minWidth: 0, flex: '1 1 auto' }}>
-                    <h1 className="text-gradient" style={{ fontSize: '2rem', fontWeight: '800', margin: 0 }}>
-                        {fedNombre}
-                    </h1>
-                    <p style={{ color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
-                        Administración general de la federación — modo supervisión SuperAdmin.
+            <header className="dash-header">
+                <div className="dash-title-block">
+                    <p className="dash-eyebrow">Dashboard</p>
+                    <h1 className="text-gradient">{fedNombre}</h1>
+                    <p className="dash-subtitle">
+                        Administración general de la federación — modo supervisión SuperAdmin
                     </p>
                 </div>
                 <AtletasCupoBar
-                    className="fed-view-cupo-bar"
-                    style={{ flex: '0 1 640px', width: 'min(100%, 640px)' }}
-                    actual={stats.atletas ?? 0}
+                    className="dash-cupo-bar"
+                    actual={atletasActual}
                     maxAtletas={cupo.maxAtletas}
                     planNombre={cupo.planNombre}
+                    loading={loading}
                 />
+            </header>
+
+            <div className="stats-grid dash-stats">
+                {stats.map((stat, index) => (
+                    <button
+                        key={index}
+                        type="button"
+                        className="dash-stat-card"
+                        onClick={() => goTo(stat.section)}
+                    >
+                        <span className="dash-stat-icon" style={{ backgroundColor: `${stat.color}18`, color: stat.color }}>
+                            <stat.icon size={20} />
+                        </span>
+                        <div className="dash-stat-info">
+                            <strong className="dash-stat-value">{loading ? '…' : stat.value}</strong>
+                            <span className="dash-stat-label">{stat.label}</span>
+                        </div>
+                    </button>
+                ))}
             </div>
 
-            {/* KPIs */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
-                <StatCard
-                    label="Total Atletas"
-                    value={stats.atletas}
-                    icon={Users}
-                    color="#3b82f6"
-                    onClick={() => goTo('atletas')}
-                />
-                <StatCard
-                    label="Clubes Registrados"
-                    value={stats.clubes}
-                    icon={Building2}
-                    color="#10b981"
-                    onClick={() => goTo('clubes')}
-                />
-                <StatCard
-                    label="Atletas con Deuda"
-                    value={stats.deuda}
-                    icon={DollarSign}
-                    color="#ef4444"
-                    onClick={() => goTo('atletas')}
-                />
-            </div>
-
-            {/* Módulos de gestión */}
-            <div>
-                <div style={{ marginBottom: '1rem' }}>
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: '700', margin: 0, color: 'var(--text-primary)' }}>
-                        Módulos de Gestión
-                    </h2>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0.2rem 0 0 0' }}>
-                        Navegá dentro de esta federación para ver y gestionar su información.
-                    </p>
+            <section className="dashboard-content dash-modules">
+                <div className="dash-section-head">
+                    <h2>Módulos</h2>
+                    <span>Acceso rápido</span>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '1rem' }}>
-                    {modules.map((mod) => (
-                        <ModuleCard
-                            key={mod.section}
-                            label={mod.label}
-                            icon={mod.icon}
-                            color={mod.color}
-                            description={mod.description}
-                            onClick={() => goTo(mod.section)}
-                        />
+
+                <div className="nav-cards-grid dash-modules-grid">
+                    {navCards.map((card) => (
+                        <button
+                            key={card.section}
+                            type="button"
+                            className="dash-module-card"
+                            onClick={() => goTo(card.section)}
+                        >
+                            <span className="dash-module-icon" style={{ backgroundColor: `${card.color}18`, color: card.color }}>
+                                <card.icon size={18} />
+                            </span>
+                            <span className="dash-module-meta">
+                                <strong>{card.label}</strong>
+                                <small>{card.description}</small>
+                            </span>
+                        </button>
                     ))}
                 </div>
-            </div>
+            </section>
+
+            <section className="dashboard-activity">
+                <div className="section-header mb-4">
+                    <h2 className="section-title">
+                        <Activity size={20} style={{ marginRight: 8, verticalAlign: 'middle' }} />
+                        Actividad reciente
+                    </h2>
+                    <p className="section-subtitle">
+                        Resumen de lo que hicieron los usuarios (sin detalle técnico)
+                    </p>
+                </div>
+
+                <Card className="activity-table-card">
+                    {activityLoading ? (
+                        <p className="activity-empty">Cargando actividad...</p>
+                    ) : actividad.length === 0 ? (
+                        <p className="activity-empty">Sin actividad registrada para esta federación.</p>
+                    ) : (
+                        <>
+                            <div className="table-responsive activity-desktop">
+                                <table className="data-table activity-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Fecha y hora</th>
+                                            <th>Qué pasó</th>
+                                            <th>Usuario</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {actividad.map((row) => {
+                                            const Icon = getRowIcon(row.accion);
+                                            const danger = isSecurityEvent(row.accion);
+                                            return (
+                                                <tr
+                                                    key={row.id}
+                                                    className={danger ? 'row-status-warning' : isAuthEvent(row.accion) ? 'row-status-success' : ''}
+                                                >
+                                                    <td className="activity-datetime">{formatFechaHora(row.fecha)}</td>
+                                                    <td>
+                                                        <span className={`activity-event ${danger ? 'danger' : ''}`}>
+                                                            <Icon size={14} />
+                                                            {row.titulo}
+                                                        </span>
+                                                    </td>
+                                                    <td>{row.usuario}</td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <ul className="activity-mobile-list">
+                                {actividad.map((row) => {
+                                    const Icon = getRowIcon(row.accion);
+                                    const danger = isSecurityEvent(row.accion);
+                                    const tone = danger ? 'warning' : isAuthEvent(row.accion) ? 'success' : 'neutral';
+                                    return (
+                                        <li key={row.id} className={`activity-mobile-item tone-${tone}`}>
+                                            <div className="activity-mobile-top">
+                                                <span className={`activity-event ${danger ? 'danger' : ''}`}>
+                                                    <Icon size={13} />
+                                                    {row.titulo}
+                                                </span>
+                                                <time className="activity-datetime" dateTime={row.fecha}>
+                                                    {formatFechaHoraCompact(row.fecha)}
+                                                </time>
+                                            </div>
+                                            <div className="activity-mobile-meta">
+                                                <span>{row.usuario || 'Sistema'}</span>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+
+                            {activityTotalCount > ACTIVITY_PAGE_SIZE && (
+                                <div className="activity-pagination">
+                                    <button
+                                        type="button"
+                                        className="activity-page-btn"
+                                        disabled={activityPageSafe <= 1 || activityLoading}
+                                        onClick={() => setActivityPage((p) => Math.max(1, p - 1))}
+                                        aria-label="Página anterior"
+                                    >
+                                        <ChevronLeft size={16} />
+                                    </button>
+                                    <span className="activity-page-info">
+                                        Página {activityPageSafe} de {activityTotalPages}
+                                        <span className="activity-page-total"> · {activityTotalCount} registros</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="activity-page-btn"
+                                        disabled={activityPageSafe >= activityTotalPages || activityLoading}
+                                        onClick={() => setActivityPage((p) => Math.min(activityTotalPages, p + 1))}
+                                        aria-label="Página siguiente"
+                                    >
+                                        <ChevronRight size={16} />
+                                    </button>
+                                </div>
+                            )}
+                        </>
+                    )}
+                </Card>
+            </section>
         </div>
     );
 };

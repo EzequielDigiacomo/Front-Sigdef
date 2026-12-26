@@ -91,17 +91,12 @@ const MainLayoutSuper = () => {
             >
                 <span style={{ position: 'relative', display: 'inline-flex' }}>
                     <item.icon size={16} />
-                    {item.showBadge && hasUnread && (
-                        <span
-                            className="nav-unread-dot"
-                            aria-label={`${unreadCount} no leídos`}
-                            style={{ position: 'absolute', top: -2, right: -4 }}
-                        />
-                    )}
                 </span>
                 <span style={{ flex: 1 }}>{item.label}</span>
                 {item.showBadge && hasUnread && (
-                    <span className="nav-unread-count">{unreadCount > 99 ? '99+' : unreadCount}</span>
+                    <span className="nav-unread-count" aria-label={`${unreadCount} no leídos`}>
+                        {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
                 )}
             </NavLink>
         );
