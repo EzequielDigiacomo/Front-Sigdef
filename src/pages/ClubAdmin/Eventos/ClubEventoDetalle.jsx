@@ -5,7 +5,9 @@ import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
-import { ArrowLeft, Calendar, Users, Trash2, Edit, MapPin, DollarSign, Info, Route } from 'lucide-react';
+import { ArrowLeft, Calendar, Users, Trash2, Edit, MapPin, DollarSign, Info, Route, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import { getCategoriaEdadLabel, getDistanciaShortLabel, getSexoLabel, getCategoriaLabel } from '../../../utils/enums';
 import { getClubId } from '../../../utils/apiHelpers';
 
@@ -17,6 +19,11 @@ const ClubEventoDetalle = () => {
     const [evento, setEvento] = useState(null);
     const [inscripciones, setInscripciones] = useState([]);
     const [loading, setLoading] = useState(true);
+    const { items: sortedInscripciones, requestSort, sortConfig } = useSort(
+        inscripciones,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     // States for delete modal
     const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -303,7 +310,18 @@ const ClubEventoDetalle = () => {
                             <table className="data-table">
                                 <thead>
                                     <tr>
-                                        <th>Atleta</th>
+                                        <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                            <div className="header-content">
+                                                Nombre
+                                                {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                            </div>
+                                        </th>
+                                        <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                            <div className="header-content">
+                                                Apellido
+                                                {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                            </div>
+                                        </th>
                                         <th>Club</th>
                                         <th>Categoría</th>
                                         <th>Estado Pago</th>
@@ -311,16 +329,17 @@ const ClubEventoDetalle = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {inscripciones.length === 0 ? (
+                                    {sortedInscripciones.length === 0 ? (
                                         <tr>
-                                            <td colSpan="4" className="text-center">
+                                            <td colSpan="6" className="text-center">
                                                 No hay atletas inscritos
                                             </td>
                                         </tr>
                                     ) : (
-                                        inscripciones.map(inscripcion => (
+                                        sortedInscripciones.map(inscripcion => (
                                             <tr key={inscripcion.idInscripcion}>
-                                                <td>{inscripcion.nombreCompleto}</td>
+                                                <td>{getPersonNombre(inscripcion) || '-'}</td>
+                                                <td>{getPersonApellido(inscripcion) || '-'}</td>
                                                 <td>{inscripcion.nombreClub || '-'}</td>
                                                 <td>
                                                     {inscripcion.categoria !== null ?

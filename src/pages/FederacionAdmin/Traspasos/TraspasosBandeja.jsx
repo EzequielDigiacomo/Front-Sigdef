@@ -9,7 +9,12 @@ import {
     CheckCircle2,
     Download,
     History,
+    ChevronUp,
+    ChevronDown,
+    ChevronsUpDown,
 } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import TraspasoService from '../../../services/traspasoService';
 import {
     normalizeSolicitud,
@@ -145,6 +150,12 @@ const TraspasosBandeja = () => {
         );
     });
 
+    const { items: sortedFiltered, requestSort, sortConfig } = useSort(
+        filtered,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
+
     return (
         <div className={`page-container traspasos-page ${isMobileView ? 'mobile-view' : ''}`}>
             <PageHeader
@@ -220,14 +231,25 @@ const TraspasosBandeja = () => {
                         <table className="data-table">
                             <thead>
                                 <tr>
-                                    <th>Atleta</th>
+                                    <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th>Origen → Destino</th>
                                     <th>Estado</th>
                                     <th>Solicitud</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {filtered.map((s) => {
+                                {sortedFiltered.map((s) => {
                                     const meta = getEstadoTraspasoMeta(s.estado);
                                     return (
                                         <tr
@@ -235,11 +257,14 @@ const TraspasosBandeja = () => {
                                             className="traspasos-row-click"
                                             onClick={() => navigate(`${basePath}/${s.id}`)}
                                         >
-                                            <td data-label="Atleta">
-                                                <strong>{s.participanteNombre}</strong>
+                                            <td data-label="Nombre">
+                                                <strong>{getPersonNombre(s) || '—'}</strong>
                                                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                                                     {s.participanteDocumento}
                                                 </div>
+                                            </td>
+                                            <td data-label="Apellido">
+                                                <strong>{getPersonApellido(s) || '—'}</strong>
                                             </td>
                                             <td data-label="Origen → Destino">
                                                 {s.clubOrigenNombre} → {s.clubDestinoNombre}

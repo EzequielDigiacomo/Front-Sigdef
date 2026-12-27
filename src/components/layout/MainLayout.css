@@ -33,9 +33,9 @@
 
 .container {
     width: 100%;
-    max-width: 1400px;
+    max-width: var(--app-max-width, 1720px);
     margin: 0 auto;
-    padding: 0 2rem;
+    padding: 0 1.5rem;
 }
 
 .main-content.full-width {

@@ -6,7 +6,9 @@ import Button from '../../../components/common/Button';
 import Pagination from '../../../components/common/Pagination';
 import {
     ArrowLeft, Users, Target, Edit, Plus, CheckCircle, AlertTriangle, XCircle, Info, Search, UserPlus,
+    ChevronUp, ChevronDown, ChevronsUpDown,
 } from 'lucide-react';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import Modal from '../../../components/common/Modal';
 import AtletaDetailModal from '../Atletas/components/AtletaDetailModal';
 import { getCategoriaLabel, getEstadoPagoColor, getEstadoPagoLabel } from '../../../utils/enums';
@@ -88,6 +90,8 @@ const ClubDetalles = () => {
     const [updatingStatus, setUpdatingStatus] = useState(false);
     const [atletaSearch, setAtletaSearch] = useState('');
     const [atletaPage, setAtletaPage] = useState(1);
+    const [entrenadorSort, setEntrenadorSort] = useState({ key: null, direction: 'asc' });
+    const [atletaSort, setAtletaSort] = useState({ key: null, direction: 'asc' });
 
     // Modal states
     const [showAddAtletaModal, setShowAddAtletaModal] = useState(false);
@@ -262,15 +266,43 @@ const ClubDetalles = () => {
 
     const { atletasClub, entrenadoresClub, delegadoClub } = getClubStats();
 
-    const filteredAtletas = atletasClub.filter((a) => {
-        const q = atletaSearch.trim().toLowerCase();
-        if (!q) return true;
-        return (
-            String(a.nombrePersona || '').toLowerCase().includes(q)
-            || String(a.documento || '').toLowerCase().includes(q)
-            || String(formatCategoriaAtleta(a) || '').toLowerCase().includes(q)
-        );
-    });
+    const toggleSort = (setter) => (key) => {
+        setter((prev) => ({
+            key,
+            direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
+        }));
+    };
+
+    const applyPersonSort = (list, sortCfg) => {
+        if (!sortCfg.key) return list;
+        return [...list].sort((a, b) => {
+            const getVal = (row) => {
+                if (sortCfg.key === 'nombre') return getPersonNombre(row);
+                if (sortCfg.key === 'apellido') return getPersonApellido(row);
+                return String(row[sortCfg.key] ?? '');
+            };
+            const av = getVal(a);
+            const bv = getVal(b);
+            return sortCfg.direction === 'asc'
+                ? av.localeCompare(bv, 'es', { sensitivity: 'base' })
+                : bv.localeCompare(av, 'es', { sensitivity: 'base' });
+        });
+    };
+
+    const sortedEntrenadoresClub = applyPersonSort(entrenadoresClub, entrenadorSort);
+
+    const filteredAtletas = applyPersonSort(
+        atletasClub.filter((a) => {
+            const q = atletaSearch.trim().toLowerCase();
+            if (!q) return true;
+            return (
+                String(a.nombrePersona || '').toLowerCase().includes(q)
+                || String(a.documento || '').toLowerCase().includes(q)
+                || String(formatCategoriaAtleta(a) || '').toLowerCase().includes(q)
+            );
+        }),
+        atletaSort
+    );
 
     const atletaTotalPages = Math.max(1, Math.ceil(filteredAtletas.length / ATLETAS_PAGE_SIZE));
     const atletaPageSafe = Math.min(atletaPage, atletaTotalPages);
@@ -464,7 +496,18 @@ const ClubDetalles = () => {
                         <table className="club-dense-table">
                             <thead>
                                 <tr>
-                                    <th>Nombre</th>
+                                    <th className="sortable-header" onClick={() => toggleSort(setEntrenadorSort)('nombre')}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {entrenadorSort.key === 'nombre' ? (entrenadorSort.direction === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />) : <ChevronsUpDown size={13} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => toggleSort(setEntrenadorSort)('apellido')}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {entrenadorSort.key === 'apellido' ? (entrenadorSort.direction === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />) : <ChevronsUpDown size={13} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th>Licencia</th>
                                     <th>Categoría</th>
                                     <th>{nombreBeca1}</th>
@@ -472,9 +515,10 @@ const ClubDetalles = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {entrenadoresClub.map((entrenador) => (
+                                {sortedEntrenadoresClub.map((entrenador) => (
                                     <tr key={entrenador.idPersona}>
-                                        <td className="club-name-cell">{entrenador.nombrePersona}</td>
+                                        <td className="club-name-cell">{getPersonNombre(entrenador) || '—'}</td>
+                                        <td className="club-name-cell">{getPersonApellido(entrenador) || '—'}</td>
                                         <td>{entrenador.licencia}</td>
                                         <td>
                                             {entrenador.categoriaSeleccion
@@ -584,7 +628,18 @@ const ClubDetalles = () => {
                             <table className="club-dense-table">
                                 <thead>
                                     <tr>
-                                        <th>Nombre</th>
+                                        <th className="sortable-header" onClick={() => toggleSort(setAtletaSort)('nombre')}>
+                                            <div className="header-content">
+                                                Nombre
+                                                {atletaSort.key === 'nombre' ? (atletaSort.direction === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />) : <ChevronsUpDown size={13} className="opacity-30" />}
+                                            </div>
+                                        </th>
+                                        <th className="sortable-header" onClick={() => toggleSort(setAtletaSort)('apellido')}>
+                                            <div className="header-content">
+                                                Apellido
+                                                {atletaSort.key === 'apellido' ? (atletaSort.direction === 'asc' ? <ChevronUp size={13} /> : <ChevronDown size={13} />) : <ChevronsUpDown size={13} className="opacity-30" />}
+                                            </div>
+                                        </th>
                                         <th>Documento</th>
                                         <th>Categoría</th>
                                         <th>Selección</th>
@@ -594,7 +649,7 @@ const ClubDetalles = () => {
                                 <tbody>
                                     {atletasPageRows.length === 0 ? (
                                         <tr>
-                                            <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>
+                                            <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-secondary)' }}>
                                                 Sin resultados para “{atletaSearch}”
                                             </td>
                                         </tr>
@@ -607,7 +662,8 @@ const ClubDetalles = () => {
                                                     setShowAtletaDetailsModal(true);
                                                 }}
                                             >
-                                                <td className="club-name-cell">{atleta.nombrePersona}</td>
+                                                <td className="club-name-cell">{getPersonNombre(atleta) || '—'}</td>
+                                                <td className="club-name-cell">{getPersonApellido(atleta) || '—'}</td>
                                                 <td className="club-doc-cell">{atleta.documento}</td>
                                                 <td>{formatCategoriaAtleta(atleta)}</td>
                                                 <td>

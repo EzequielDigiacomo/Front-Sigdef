@@ -284,32 +284,6 @@
     margin-bottom: 0;
 }
 
-/* Estilos específicos para el buscador/FormField */
-.filters-bar .form-group input {
-    background: rgba(255, 255, 255, 0.1) !important;
-    border: 1px solid rgba(255, 255, 255, 0.2) !important;
-    color: var(--text-primary) !important;
-    transition: all 0.3s ease !important;
-}
-
-.filters-bar .form-group input::placeholder {
-    color: rgba(255, 255, 255, 0.6) !important;
-}
-
-.filters-bar .form-group input:focus {
-    background: rgba(255, 255, 255, 0.2) !important;
-    border-color: var(--primary) !important;
-    box-shadow: 0 0 0 2px rgba(var(--primary-rgb, 99, 102, 241), 0.2) !important;
-}
-
-.filters-bar .form-group svg {
-    color: rgba(255, 255, 255, 0.7) !important;
-}
-
-.filters-bar .form-group input:focus~svg {
-    color: var(--primary) !important;
-}
-
 /* Form Grid Layout — compact values aligned with CompactForm.css */
 .form-grid {
     display: grid;

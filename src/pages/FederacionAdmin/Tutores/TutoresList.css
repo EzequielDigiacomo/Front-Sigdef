@@ -1,5 +1,32 @@
 /* Detalle de tutor: layout adaptable a mobile */
 
+.data-table th.tutores-col-docs,
+.data-table td.tutores-col-docs,
+.data-table th.tutores-col-actions,
+.data-table td.tutores-col-actions {
+    text-align: center !important;
+    white-space: nowrap;
+}
+
+.data-table th.tutores-col-docs,
+.data-table td.tutores-col-docs {
+    width: 130px;
+    min-width: 120px;
+}
+
+.data-table th.tutores-col-actions,
+.data-table td.tutores-col-actions {
+    width: 145px;
+    min-width: 130px;
+}
+
+.tutores-docs-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+}
+
 .tutor-detail-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;

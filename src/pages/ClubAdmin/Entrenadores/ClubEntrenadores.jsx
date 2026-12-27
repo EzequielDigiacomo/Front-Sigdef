@@ -14,6 +14,7 @@ import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import '../Entrenadores/ClubEntrenadores.css';
 
 const ClubEntrenadores = () => {
@@ -151,7 +152,8 @@ const ClubEntrenadores = () => {
             ) : (
                 <DataTable
                     columns={[
-                        { key: 'nombrePersona', label: 'Nombre' },
+                        { key: 'nombre', label: 'Nombre', sortValue: (row) => getPersonNombre(row), render: (_val, row) => getPersonNombre(row) || '-' },
+                        { key: 'apellido', label: 'Apellido', sortValue: (row) => getPersonApellido(row), render: (_val, row) => getPersonApellido(row) || '-' },
                         { key: 'documento', label: 'DNI', render: (val) => val || '-' },
                         { key: 'licencia', label: 'Licencia', render: (val) => val || '-' },
                         { key: 'email', label: 'Email', render: (val) => val || '-' },

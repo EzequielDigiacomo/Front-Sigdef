@@ -7,7 +7,7 @@
 
 /* ===== Compact admin dashboard ===== */
 .dashboard-compact {
-    max-width: 1430px;
+    max-width: var(--app-max-width, 1720px);
     width: 100%;
     margin: 0 auto;
     padding: 0.85rem 1.15rem 1.35rem;

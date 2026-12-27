@@ -4,7 +4,9 @@ import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import FormField from '../../../components/forms/FormField';
-import { Plus, Edit, Trash2, Search, Briefcase } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, Briefcase, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import { withFederationScope } from '../../../utils/apiHelpers';
 import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
@@ -91,6 +93,17 @@ const DelegadosList = () => {
         return nombre.includes(search) || club.includes(search);
     });
 
+    const { items: sortedDelegados, requestSort, sortConfig } = useSort(
+        delegadosFiltrados,
+        { key: null, direction: 'asc' },
+        {
+            ...PERSON_NAME_SORT_ACCESSORS,
+            club: (d) => d.clubNombre || d.nombreClub || d.NombreClub || '',
+            documento: (d) => d.dni || d.documento || d.Documento || '',
+            email: (d) => d.email || d.Email || '',
+        }
+    );
+
     return (
         <div className={`page-container ${isMobileView ? 'mobile-view' : ''}`}>
             <PageHeader
@@ -153,22 +166,49 @@ const DelegadosList = () => {
                         <table className="data-table">
                             <thead>
                                 <tr>
-                                    <th>Nombre Completo</th>
-                                    <th>Club</th>
-                                    <th>DNI</th>
-                                    <th>Email</th>
+                                    <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('club')}>
+                                        <div className="header-content">
+                                            Club
+                                            {sortConfig.key === 'club' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('documento')}>
+                                        <div className="header-content">
+                                            DNI
+                                            {sortConfig.key === 'documento' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('email')}>
+                                        <div className="header-content">
+                                            Email
+                                            {sortConfig.key === 'email' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th>Teléfono</th>
-                                    <th>Acciones</th>
+                                    <th style={{ textAlign: 'center', width: '120px' }}>Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loading ? (
-                                    <tr><td colSpan="6" className="text-center">Cargando...</td></tr>
+                                    <tr><td colSpan="7" className="text-center">Cargando...</td></tr>
                                 ) : delegados.length === 0 ? (
-                                    <tr><td colSpan="6" className="text-center">No hay delegados registrados</td></tr>
+                                    <tr><td colSpan="7" className="text-center">No hay delegados registrados</td></tr>
                                 ) : (
-                                    (delegadosFiltrados.map((delegado) => {
-                                        const nombre = delegado.nombreCompleto || delegado.nombrePersona || delegado.NombrePersona || '-';
+                                    (sortedDelegados.map((delegado) => {
+                                        const nombre = getPersonNombre(delegado) || '-';
+                                        const apellido = getPersonApellido(delegado) || '-';
                                         const club = delegado.clubNombre || delegado.nombreClub || delegado.NombreClub || 'Agente Libre';
                                         const dni = delegado.dni || delegado.documento || delegado.Documento || '-';
                                         const email = delegado.email || delegado.Email || '-';
@@ -178,6 +218,7 @@ const DelegadosList = () => {
                                         return (
                                             <tr key={id}>
                                                 <td>{nombre}</td>
+                                                <td>{apellido}</td>
                                                 <td>{club}</td>
                                                 <td>{dni}</td>
                                                 <td>{email}</td>

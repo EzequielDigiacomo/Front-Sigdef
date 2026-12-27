@@ -24,7 +24,17 @@ const DataTable = ({
     keyField = 'id',
     className = ''
 }) => {
-    const { items: sortedData, requestSort, sortConfig } = useSort(data);
+    const customAccessors = useMemo(() => {
+        const map = {};
+        columns.forEach((col) => {
+            if (typeof col.sortValue === 'function') {
+                map[col.key] = col.sortValue;
+            }
+        });
+        return map;
+    }, [columns]);
+
+    const { items: sortedData, requestSort, sortConfig } = useSort(data, { key: null, direction: 'asc' }, customAccessors);
 
     const handleRowClick = (row) => {
         if (onRowClick) {

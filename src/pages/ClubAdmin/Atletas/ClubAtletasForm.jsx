@@ -66,6 +66,8 @@ const ClubAtletasForm = () => {
         becadoSdn: false,
         montoBeca: 0,
         presentoAptoMedico: false,
+        fechaAptoMedico: '',
+        fechaVencimientoApto: '',
         estadoPago: 0,
         perteneceSeleccion: false,
         sexo: 1, // Default Masculino or force user to select
@@ -124,12 +126,14 @@ const ClubAtletasForm = () => {
         if (formData.fechaNacimiento) {
             const edad = calcularEdad(formData.fechaNacimiento);
             setEsMenor(edad < 18);
-            
-            // Auto-assign category
-            const autoCategory = getCategoryByAge(edad);
-            setFormData(prev => ({ ...prev, categoria: autoCategory }));
+
+            // Solo auto-asignar categoría en altas nuevas para no pisar la categoría al editar
+            if (!id) {
+                const autoCategory = getCategoryByAge(edad);
+                setFormData(prev => ({ ...prev, categoria: autoCategory }));
+            }
         }
-    }, [formData.fechaNacimiento]);
+    }, [formData.fechaNacimiento, id]);
 
     const calcularEdad = (fechaNacimiento) => {
         const hoy = new Date();
@@ -223,6 +227,12 @@ const ClubAtletasForm = () => {
                 becadoSdn: data.becadoSdn ?? data.BecadoSdn ?? false,
                 montoBeca: data.montoBeca ?? data.MontoBeca ?? 0,
                 presentoAptoMedico: data.presentoAptoMedico ?? data.PresentoAptoMedico ?? false,
+                fechaAptoMedico: (data.fechaAptoMedico ?? data.FechaAptoMedico)
+                    ? String(data.fechaAptoMedico ?? data.FechaAptoMedico).slice(0, 10)
+                    : '',
+                fechaVencimientoApto: (data.fechaVencimientoApto ?? data.FechaVencimientoApto)
+                    ? String(data.fechaVencimientoApto ?? data.FechaVencimientoApto).slice(0, 10)
+                    : '',
                 estadoPago: data.estadoPago ?? data.EstadoPago ?? 0,
                 perteneceSeleccion: data.perteneceSeleccion ?? data.PerteneceSeleccion ?? false,
                 sexo: sexo || 1,
@@ -439,7 +449,8 @@ const ClubAtletasForm = () => {
                     presentoAptoMedico: formData.presentoAptoMedico,
                     estadoPago: parseInt(formData.estadoPago),
                     perteneceSeleccion: formData.perteneceSeleccion,
-                    fechaAptoMedico: null
+                    fechaAptoMedico: formData.fechaAptoMedico || null,
+                    fechaVencimientoApto: formData.fechaVencimientoApto || null
                 },
                 esMenor: esMenor,
                 tutorFederacion: esMenor && tutorData.documento ? {

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, RefreshCw, XCircle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw, XCircle, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import { useAuth } from '../../../context/AuthContext';
 import TraspasoService from '../../../services/traspasoService';
 import {
@@ -24,6 +26,11 @@ const TraspasosEntrantes = () => {
     const [cancelId, setCancelId] = useState(null);
     const [cancelling, setCancelling] = useState(false);
     const [alert, setAlert] = useState(null);
+    const { items: sortedSolicitudes, requestSort, sortConfig } = useSort(
+        solicitudes,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const showAlert = (type, message) => {
         setAlert({ type, message });
@@ -110,7 +117,18 @@ const TraspasosEntrantes = () => {
                         <table className="data-table">
                             <thead>
                                 <tr>
-                                    <th>Atleta</th>
+                                    <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th>Club origen</th>
                                     <th>Estado</th>
                                     <th>Fecha</th>
@@ -118,16 +136,17 @@ const TraspasosEntrantes = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {solicitudes.map((s) => {
+                                {sortedSolicitudes.map((s) => {
                                     const meta = getEstadoTraspasoMeta(s.estado);
                                     return (
                                         <tr key={s.id}>
                                             <td>
-                                                <strong>{s.participanteNombre}</strong>
+                                                <strong>{getPersonNombre(s) || '—'}</strong>
                                                 <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                                                     {s.participanteDocumento}
                                                 </div>
                                             </td>
+                                            <td><strong>{getPersonApellido(s) || '—'}</strong></td>
                                             <td>{s.clubOrigenNombre}</td>
                                             <td>
                                                 <span className={`badge badge-${meta.color}`}>{meta.label}</span>

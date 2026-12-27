@@ -2,7 +2,7 @@
 
 .sel-page {
     width: 100%;
-    max-width: 1100px;
+    max-width: var(--app-max-width, 1720px);
     margin: 0 auto;
     padding: 0.85rem 1rem 1.25rem;
     display: flex;
@@ -141,6 +141,35 @@
     color: var(--text-secondary, #94a3b8);
 }
 
+.sel-cat-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-shrink: 0;
+}
+
+.sel-cat-delete-btn {
+    flex-shrink: 0;
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--text-secondary, #94a3b8);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.sel-cat-delete-btn:hover {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.38);
+    color: #ef4444;
+}
+
 .sel-cat-go {
     flex-shrink: 0;
     width: 26px;
@@ -152,6 +181,45 @@
     background: rgba(148, 163, 184, 0.1);
     color: var(--text-secondary, #94a3b8);
     transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sel-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.sel-empty-state {
+    background: var(--bg-card, rgba(30, 41, 59, 0.65));
+    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.14));
+    border-radius: 12px;
+    padding: 2.25rem 1.25rem;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.sel-restore-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.sel-restore-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 10px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-color);
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .sel-cat-card:hover .sel-cat-go {

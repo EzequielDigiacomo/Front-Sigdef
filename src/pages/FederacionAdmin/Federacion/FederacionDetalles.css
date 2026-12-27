@@ -1,5 +1,5 @@
 .fed-page {
-    max-width: 1100px;
+    max-width: var(--app-max-width, 1720px);
     margin: 0 auto;
 }
 

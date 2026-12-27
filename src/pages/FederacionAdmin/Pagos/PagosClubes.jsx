@@ -21,7 +21,12 @@ import {
     FileText,
     Image as ImageIcon,
     ExternalLink,
+    ChevronUp,
+    ChevronDown,
+    ChevronsUpDown,
 } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import { api } from '../../../services/api';
 import PagoService from '../../../services/pagoService';
 import { notifyUnreadMessagesChanged } from '../../../hooks/useUnreadMessages';
@@ -454,6 +459,12 @@ const PagosClubes = () => {
         if (atletaFilter === 'alDia') return atleta.alDia;
         return true;
     });
+
+    const { items: sortedFilteredAtletas, requestSort: requestAtletaSort, sortConfig: atletaSortConfig } = useSort(
+        filteredAtletas,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const recibosAtletas = recibos.filter((r) => r.tipoPago === 'AtletaAfiliacion');
 
@@ -1253,7 +1264,18 @@ const PagosClubes = () => {
                         <table className="pagos-table">
                             <thead>
                                 <tr>
-                                    <th>Atleta</th>
+                                    <th className="sortable-header" onClick={() => requestAtletaSort('nombre')} style={{ cursor: 'pointer' }}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {atletaSortConfig.key === 'nombre' ? (atletaSortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestAtletaSort('apellido')} style={{ cursor: 'pointer' }}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {atletaSortConfig.key === 'apellido' ? (atletaSortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th>Club</th>
                                     <th>Debe</th>
                                     <th>Estado</th>
@@ -1262,9 +1284,9 @@ const PagosClubes = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredAtletas.length === 0 ? (
+                                {sortedFilteredAtletas.length === 0 ? (
                                     <tr className="pagos-empty-row">
-                                        <td colSpan={6} data-label="">
+                                        <td colSpan={7} data-label="">
                                             <div className="pagos-empty">
                                                 {atletaFilter === 'deudores'
                                                     ? 'No hay atletas con deuda de afiliación.'
@@ -1273,18 +1295,21 @@ const PagosClubes = () => {
                                         </td>
                                     </tr>
                                 ) : (
-                                    filteredAtletas.map((atleta) => {
+                                    sortedFilteredAtletas.map((atleta) => {
                                         const debe = getDebeLabel(atleta.estadoPago);
                                         const cantRecibos = recibosAtletas.filter(
                                             (r) => Number(r.participanteId) === Number(atleta.participanteId)
                                         ).length;
                                         return (
                                             <tr key={atleta.participanteId}>
-                                                <td data-label="Atleta">
+                                                <td data-label="Nombre">
                                                     <div className="pagos-club-name">
-                                                        <strong>{atleta.nombrePersona}</strong>
+                                                        <strong>{getPersonNombre(atleta) || '-'}</strong>
                                                         <span>DNI {atleta.documento}</span>
                                                     </div>
+                                                </td>
+                                                <td data-label="Apellido">
+                                                    <strong>{getPersonApellido(atleta) || '-'}</strong>
                                                 </td>
                                                 <td data-label="Club">{atleta.nombreClub}</td>
                                                 <td data-label="Debe">

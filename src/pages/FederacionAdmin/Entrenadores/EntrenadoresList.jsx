@@ -13,6 +13,7 @@ import AddCoachToSelectionModal from './components/AddCoachToSelectionModal';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import { withFederationScope, getClubId } from '../../../utils/apiHelpers';
 import { getCategoriaLabel } from '../../../utils/enums';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import Button from '../../../components/common/Button';
 import { useDevice } from '../../../hooks/useDevice';
@@ -276,10 +277,19 @@ const EntrenadoresList = () => {
 
     const columns = [
         {
-            label: 'Nombre y Apellido',
-            key: 'nombrePersona',
-            render: (value, row) => (
-                <span className="font-medium text-primary">{row.nombrePersona}</span>
+            label: 'Nombre',
+            key: 'nombre',
+            sortValue: (row) => getPersonNombre(row),
+            render: (_value, row) => (
+                <span className="font-medium text-primary">{getPersonNombre(row) || '-'}</span>
+            ),
+        },
+        {
+            label: 'Apellido',
+            key: 'apellido',
+            sortValue: (row) => getPersonApellido(row),
+            render: (_value, row) => (
+                <span className="font-medium text-primary">{getPersonApellido(row) || '-'}</span>
             ),
         },
         { label: 'Documento', key: 'documento', align: 'center', render: (val) => val || '-' },

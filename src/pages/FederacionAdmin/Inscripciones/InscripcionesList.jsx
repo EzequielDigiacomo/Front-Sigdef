@@ -4,7 +4,9 @@ import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import FormField from '../../../components/forms/FormField';
-import { Plus, Edit, Trash2, Search, ClipboardList } from 'lucide-react';
+import { Plus, Edit, Trash2, Search, ClipboardList, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import notify from '../../../services/notify';
 import '../Atletas/Atletas.css';
 
@@ -47,6 +49,12 @@ const InscripcionesList = () => {
         i.nombreClub?.toLowerCase().includes(filtroEvento.toLowerCase())
     );
 
+    const { items: sortedInscripciones, requestSort, sortConfig } = useSort(
+        inscripcionesFiltradas,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
+
     return (
         <div className="page-container">
             <div className="page-header">
@@ -68,7 +76,18 @@ const InscripcionesList = () => {
                     <table className="data-table">
                         <thead>
                             <tr>
-                                <th>Atleta</th>
+                                <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                    <div className="header-content">
+                                        Nombre
+                                        {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
+                                <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                    <div className="header-content">
+                                        Apellido
+                                        {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
                                 <th>Club</th>
                                 <th>Evento</th>
                                 <th>Fecha Inscripción</th>
@@ -78,13 +97,14 @@ const InscripcionesList = () => {
                         </thead>
                         <tbody>
                             {loading ? (
-                                <tr><td colSpan="6" className="text-center">Cargando...</td></tr>
-                            ) : inscripcionesFiltradas.length === 0 ? (
-                                <tr><td colSpan="6" className="text-center">No hay inscripciones registradas</td></tr>
+                                <tr><td colSpan="7" className="text-center">Cargando...</td></tr>
+                            ) : sortedInscripciones.length === 0 ? (
+                                <tr><td colSpan="7" className="text-center">No hay inscripciones registradas</td></tr>
                             ) : (
-                                inscripcionesFiltradas.map((inscripcion) => (
+                                sortedInscripciones.map((inscripcion) => (
                                     <tr key={inscripcion.idInscripcion}>
-                                        <td>{inscripcion.nombreAtleta || '-'}</td>
+                                        <td>{getPersonNombre(inscripcion) || '-'}</td>
+                                        <td>{getPersonApellido(inscripcion) || '-'}</td>
                                         <td>{inscripcion.nombreClub || '-'}</td>
                                         <td>{inscripcion.nombreEvento || '-'}</td>
                                         <td>{inscripcion.fechaInscripcion ? new Date(inscripcion.fechaInscripcion).toLocaleDateString() : '-'}</td>

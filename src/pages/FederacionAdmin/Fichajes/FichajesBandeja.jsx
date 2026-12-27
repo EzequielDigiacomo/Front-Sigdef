@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ClipboardCheck, RefreshCw, Search, CheckCircle2, AlertCircle, XCircle } from 'lucide-react';
+import { ClipboardCheck, RefreshCw, Search, CheckCircle2, AlertCircle, XCircle, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNameParts, getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import FichajeService from '../../../services/fichajeService';
 import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
@@ -21,19 +23,24 @@ const FILTROS = [
     { key: '3', label: 'Rechazados' },
 ];
 
-const normalize = (item) => ({
-    id: item.participanteId ?? item.ParticipanteId,
-    nombre: `${item.participante?.nombre ?? item.Participante?.Nombre ?? ''} ${item.participante?.apellido ?? item.Participante?.Apellido ?? ''}`.trim(),
-    documento: item.participante?.documento ?? item.Participante?.Documento ?? '',
-    club: item.club?.nombre ?? item.Club?.Nombre ?? '—',
-    estadoFichaje: item.estadoFichaje ?? item.EstadoFichaje ?? 0,
-    estadoApto: item.estadoApto ?? item.EstadoApto ?? 'Faltante',
-    estaHabilitado: !!(item.estaHabilitado ?? item.EstaHabilitado),
-    docsFaltantes: item.docsFaltantes ?? item.DocsFaltantes ?? [],
-    motivosBloqueo: item.motivosBloqueo ?? item.MotivosBloqueo ?? [],
-    motivoRevision: item.motivoRevision ?? item.MotivoRevision ?? '',
-    fechaEnvio: item.fechaEnvioFichaje ?? item.FechaEnvioFichaje,
-});
+const normalize = (item) => {
+    const parts = getPersonNameParts(item);
+    return {
+        id: item.participanteId ?? item.ParticipanteId,
+        nombre: parts.nombre,
+        apellido: parts.apellido,
+        nombrePersona: `${parts.nombre} ${parts.apellido}`.trim() || item.nombrePersona || '—',
+        documento: item.participante?.documento ?? item.Participante?.Documento ?? '',
+        club: item.club?.nombre ?? item.Club?.Nombre ?? '—',
+        estadoFichaje: item.estadoFichaje ?? item.EstadoFichaje ?? 0,
+        estadoApto: item.estadoApto ?? item.EstadoApto ?? 'Faltante',
+        estaHabilitado: !!(item.estaHabilitado ?? item.EstaHabilitado),
+        docsFaltantes: item.docsFaltantes ?? item.DocsFaltantes ?? [],
+        motivosBloqueo: item.motivosBloqueo ?? item.MotivosBloqueo ?? [],
+        motivoRevision: item.motivoRevision ?? item.MotivoRevision ?? '',
+        fechaEnvio: item.fechaEnvioFichaje ?? item.FechaEnvioFichaje,
+    };
+};
 
 const formatFecha = (value) => {
     if (!value) return '—';
@@ -76,10 +83,16 @@ const FichajesBandeja = () => {
     const filtered = items.filter((row) => {
         if (!searchTerm.trim()) return true;
         const q = searchTerm.toLowerCase();
-        return row.nombre.toLowerCase().includes(q)
+        return row.nombrePersona.toLowerCase().includes(q)
             || row.documento.toLowerCase().includes(q)
             || row.club.toLowerCase().includes(q);
     });
+
+    const { items: sortedFiltered, requestSort, sortConfig } = useSort(
+        filtered,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const handleAprobar = async (id) => {
         setActionLoading(true);
@@ -182,7 +195,18 @@ const FichajesBandeja = () => {
                     <table className="data-table">
                         <thead>
                             <tr>
-                                <th>Atleta</th>
+                                <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                    <div className="header-content">
+                                        Nombre
+                                        {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
+                                <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                    <div className="header-content">
+                                        Apellido
+                                        {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
                                 <th>Club</th>
                                 <th>Fichaje</th>
                                 <th>Apto</th>
@@ -193,13 +217,13 @@ const FichajesBandeja = () => {
                         </thead>
                         <tbody>
                             {loading ? (
-                                <tr><td colSpan="7" className="text-center">Cargando...</td></tr>
-                            ) : filtered.length === 0 ? (
-                                <tr><td colSpan="7" className="text-center">Sin fichajes en este filtro.</td></tr>
-                            ) : filtered.map((row) => (
+                                <tr><td colSpan="8" className="text-center">Cargando...</td></tr>
+                            ) : sortedFiltered.length === 0 ? (
+                                <tr><td colSpan="8" className="text-center">Sin fichajes en este filtro.</td></tr>
+                            ) : sortedFiltered.map((row) => (
                                 <tr key={row.id}>
                                     <td>
-                                        <strong>{row.nombre || '—'}</strong>
+                                        <strong>{getPersonNombre(row) || '—'}</strong>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{row.documento}</div>
                                         {row.motivoRevision && (
                                             <div style={{ fontSize: '0.75rem', color: 'var(--danger)', marginTop: 4 }}>
@@ -212,6 +236,7 @@ const FichajesBandeja = () => {
                                             </div>
                                         )}
                                     </td>
+                                    <td><strong>{getPersonApellido(row) || '—'}</strong></td>
                                     <td>{row.club}</td>
                                     <td>
                                         <span className={`badge badge-${getEstadoFichajeColor(row.estadoFichaje)}`}>

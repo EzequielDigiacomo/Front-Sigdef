@@ -10,6 +10,7 @@ import { Plus, Edit, Trash2, Search, Shield } from 'lucide-react';
 import DataTable from '../../../components/common/DataTable';
 import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import {
     getUsuarioClubId,
     getUsuarioRol,
@@ -188,7 +189,8 @@ const ClubDelegados = () => {
                 ) : (
                     <DataTable
                         columns={[
-                            { key: 'nombrePersona', label: 'Nombre', render: (_, row) => <strong>{row.nombreCompleto || row.nombrePersona || row.NombrePersona || 'Sin nombre'}</strong> },
+                            { key: 'nombre', label: 'Nombre', sortValue: (row) => getPersonNombre(row), render: (_, row) => <strong>{getPersonNombre(row) || '-'}</strong> },
+                            { key: 'apellido', label: 'Apellido', sortValue: (row) => getPersonApellido(row), render: (_, row) => <strong>{getPersonApellido(row) || '-'}</strong> },
                             { key: 'documento', label: 'DNI', render: (_, row) => row.dni || row.documento || row.Documento || '-' },
                             { key: 'email', label: 'Email', render: (_, row) => row.email || row.Email || '-' },
                             { key: 'telefono', label: 'Teléfono', render: (_, row) => row.telefono || row.Telefono || '-' },

@@ -10,6 +10,7 @@ import DataTable from '../../../components/common/DataTable';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import '../Atletas/ClubAtletas.css';
 
 const ClubTutores = () => {
@@ -231,9 +232,16 @@ const ClubTutores = () => {
             <DataTable
                 columns={[
                     {
-                        key: 'nombrePersona',
+                        key: 'nombre',
                         label: 'Nombre',
-                        render: (value) => value || 'Sin Nombre',
+                        sortValue: (row) => getPersonNombre(row),
+                        render: (_value, row) => getPersonNombre(row) || '-',
+                    },
+                    {
+                        key: 'apellido',
+                        label: 'Apellido',
+                        sortValue: (row) => getPersonApellido(row),
+                        render: (_value, row) => getPersonApellido(row) || '-',
                     },
                     {
                         key: 'documento',

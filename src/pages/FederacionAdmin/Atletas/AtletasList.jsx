@@ -9,6 +9,7 @@ import DocumentUploadModal from '../../../components/common/DocumentUploadModal'
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
 import { Plus, Edit, Trash2, Search, FileText, Eye, ChevronUp, ChevronDown, ChevronsUpDown, ClipboardList } from 'lucide-react';
 import { useSort } from '../../../hooks/useSort';
+import { getPersonNameParts, getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import { withFederationScope, getClubId, sameClubId } from '../../../utils/apiHelpers';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getCategoriaLabel, getEstadoPagoLabel, getEstadoPagoColor, TIPO_DOCUMENTO_MAP, getEstadoFichajeColor, getEstadoAptoColor } from '../../../utils/enums';
@@ -85,10 +86,14 @@ const normalizeAtleta = (a) => {
     const estadoFichaje = Number(a.estadoFichaje ?? a.EstadoFichaje ?? 0);
     const dadoDeBaja = Boolean(a.dadoDeBaja ?? a.DadoDeBaja) || estadoFichaje === 4;
 
+    const { nombre, apellido } = getPersonNameParts(a);
+
     return {
         ...a,
         idPersona: a.idPersona ?? a.IdPersona ?? a.participanteId ?? a.ParticipanteId,
-        nombrePersona: a.nombrePersona ?? a.NombrePersona ?? '-',
+        nombre,
+        apellido,
+        nombrePersona: a.nombrePersona ?? a.NombrePersona ?? (`${nombre} ${apellido}`.trim() || '-'),
         documento: a.documento ?? a.Documento ?? '-',
         nombreClub: a.nombreClub ?? a.NombreClub ?? 'Agente Libre',
         categoria: a.categoria ?? a.Categoria ?? null,
@@ -125,7 +130,11 @@ const AtletasList = () => {
     const [showExportModal, setShowExportModal] = useState(false);
     
     // Sort logic
-    const { items: sortedAtletas, requestSort, sortConfig } = useSort(atletas);
+    const { items: sortedAtletas, requestSort, sortConfig } = useSort(
+        atletas,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     // Upload Modal State
     const [showUploadModal, setShowUploadModal] = useState(false);
@@ -172,7 +181,7 @@ const AtletasList = () => {
     useEffect(() => {
         loadAtletas();
         loadClubs();
-    }, [currentPage, itemsPerPage, debouncedSearchTerm, fedId, showDadosDeBaja]);
+    }, [currentPage, itemsPerPage, debouncedSearchTerm, fedId, showDadosDeBaja, sortConfig.key, sortConfig.direction]);
 
     const loadClubs = async () => {
         try {
@@ -246,8 +255,11 @@ const AtletasList = () => {
 
             // Intentar endpoint paginado primero
             try {
+                const sortQuery = sortConfig.key
+                    ? `&sortBy=${encodeURIComponent(sortConfig.key)}&sortDir=${encodeURIComponent(sortConfig.direction)}`
+                    : '';
                 const response = await api.get(withFederationScope(
-                    `/Atleta/paged?pageNumber=${currentPage}&pageSize=${itemsPerPage}&searchTerm=${encodeURIComponent(debouncedSearchTerm)}&incluirDadosDeBaja=${showDadosDeBaja}`,
+                    `/Atleta/paged?pageNumber=${currentPage}&pageSize=${itemsPerPage}&searchTerm=${encodeURIComponent(debouncedSearchTerm)}&incluirDadosDeBaja=${showDadosDeBaja}${sortQuery}`,
                     fedId
                 ));
                 
@@ -603,10 +615,16 @@ const AtletasList = () => {
                         <table className="data-table">
                             <thead>
                                 <tr>
-                                    <th className="sortable-header" onClick={() => requestSort('nombrePersona')}>
+                                    <th className="sortable-header" onClick={() => requestSort('nombre')}>
                                         <div className="header-content">
-                                            Nombre Completo
-                                            {sortConfig.key === 'nombrePersona' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                            Nombre
+                                            {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
                                         </div>
                                     </th>
                                     <th className="sortable-header" onClick={() => requestSort('documento')}>
@@ -641,16 +659,16 @@ const AtletasList = () => {
                                     </th>
                                     <th>Tutor</th>
                                     <th>Selección</th>
-                                    <th>Estado</th>
-                                    <th>Documentación</th>
-                                    <th>Acciones</th>
+                                    <th className="atletas-col-estado">Estado</th>
+                                    <th className="atletas-col-docs">Documentación</th>
+                                    <th className="atletas-col-actions">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {loading ? (
-                                    <tr><td colSpan="11" className="text-center">Cargando...</td></tr>
+                                    <tr><td colSpan="12" className="text-center">Cargando...</td></tr>
                                 ) : atletas.length === 0 ? (
-                                    <tr><td colSpan="11" className="text-center">No hay atletas registrados</td></tr>
+                                    <tr><td colSpan="12" className="text-center">No hay atletas registrados</td></tr>
                                 ) : (
                                     sortedAtletas.map((atleta) => (
                                         <tr
@@ -661,12 +679,13 @@ const AtletasList = () => {
                                         >
                                             <td>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                                                    <span>{atleta.nombrePersona || '-'}</span>
+                                                    <span>{getPersonNombre(atleta) || '-'}</span>
                                                     {atleta.dadoDeBaja && (
                                                         <span className="badge badge-sm badge-danger">Dado de baja</span>
                                                     )}
                                                 </div>
                                             </td>
+                                            <td>{getPersonApellido(atleta) || '-'}</td>
                                             <td>{atleta.documento}</td>
                                             <td>{atleta.edad !== null ? `${atleta.edad} ` : '-'}</td>
                                             <td>{atleta.nombreClub || '-'}</td>
@@ -702,7 +721,7 @@ const AtletasList = () => {
                                                     <span className="badge badge-secondary">No</span>
                                                 )}
                                             </td>
-                                            <td>
+                                            <td className="atletas-col-estado">
                                                 <div className="status-stack">
                                                     <span className={`badge badge-sm badge-${getEstadoPagoColor(atleta.estadoPago)}`}>
                                                         {getEstadoPagoLabel(atleta.estadoPago)}
@@ -718,7 +737,7 @@ const AtletasList = () => {
                                                     </span>
                                                 </div>
                                             </td>
-                                            <td className="docs-col">
+                                            <td className="docs-col atletas-col-docs">
                                                 <div
                                                     className="docs-cell"
                                                     onClick={(e) => e.stopPropagation()}
@@ -764,7 +783,7 @@ const AtletasList = () => {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td className="atletas-col-actions">
                                                 <div className="actions-cell" onClick={(e) => e.stopPropagation()}>
                                                     <Button variant="ghost" size="sm" onClick={() => navigate(`/dashboard/atletas/editar/${atleta.idPersona}`, { state: { returnPath: '/dashboard/atletas' } })}>
                                                         <Edit size={18} />

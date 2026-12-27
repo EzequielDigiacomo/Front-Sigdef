@@ -218,28 +218,22 @@ body {
 }
 
 /* Column alignment for Atletas table */
-.data-table th:nth-child(9),
-/* Estado Pago column header */
-.data-table td:nth-child(9) {
-    /* Estado Pago column cells */
+.data-table th.atletas-col-estado,
+.data-table td.atletas-col-estado {
     width: 100px;
     min-width: 100px;
     text-align: center;
 }
 
-.data-table th:nth-child(10),
-/* Documentación column header */
-.data-table td:nth-child(10) {
-    /* Documentación column cells */
+.data-table th.atletas-col-docs,
+.data-table td.atletas-col-docs {
     width: 120px;
     min-width: 120px;
     text-align: center;
 }
 
-.data-table th:nth-child(11),
-/* Acciones column header */
-.data-table td:nth-child(11) {
-    /* Acciones column cells */
+.data-table th.atletas-col-actions,
+.data-table td.atletas-col-actions {
     width: 120px;
     min-width: 120px;
     text-align: center;

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Search, UserPlus, CheckCircle, XCircle } from 'lucide-react';
+import { Search, UserPlus, CheckCircle, XCircle, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../../utils/personName';
 import { api } from '../../../../services/api';
 import Modal from '../../../../components/common/Modal';
 import Button from '../../../../components/common/Button';
@@ -40,10 +42,16 @@ const AssignTutorModal = ({ isOpen, onClose, athlete, onSuccess }) => {
 
     const filteredTutors = tutors.filter(t => {
         const search = searchTerm.toLowerCase();
-        const fullNombre = `${t.nombrePersona || ''} ${t.apellido || ''}`.toLowerCase();
+        const fullNombre = `${t.nombrePersona || ''} ${t.nombre || ''} ${t.apellido || ''}`.toLowerCase();
         const documento = (t.documento || t.Documento || '').toString();
         return fullNombre.includes(search) || documento.includes(search);
     });
+
+    const { items: sortedTutors, requestSort, sortConfig } = useSort(
+        filteredTutors,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const handleAssign = async () => {
         if (!selectedTutor) return;
@@ -125,13 +133,24 @@ const AssignTutorModal = ({ isOpen, onClose, athlete, onSuccess }) => {
                         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                             <thead style={{ position: 'sticky', top: 0, backgroundColor: 'var(--bg-secondary)', zIndex: 1 }}>
                                 <tr>
-                                    <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>Nombre</th>
+                                    <th className="sortable-header" onClick={() => requestSort('nombre')} style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '1px solid var(--border-color)', cursor: 'pointer' }}>
+                                        <div className="header-content">
+                                            Nombre
+                                            {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
+                                    <th className="sortable-header" onClick={() => requestSort('apellido')} style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '1px solid var(--border-color)', cursor: 'pointer' }}>
+                                        <div className="header-content">
+                                            Apellido
+                                            {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        </div>
+                                    </th>
                                     <th style={{ padding: '0.75rem', textAlign: 'left', borderBottom: '1px solid var(--border-color)' }}>Documento</th>
                                     <th style={{ padding: '0.75rem', textAlign: 'center', borderBottom: '1px solid var(--border-color)' }}>Seleccionar</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredTutors.map(t => (
+                                {sortedTutors.map(t => (
                                     <tr
                                         key={t.idPersona || t.IdPersona}
                                         onClick={() => setSelectedTutor(t)}
@@ -141,7 +160,10 @@ const AssignTutorModal = ({ isOpen, onClose, athlete, onSuccess }) => {
                                         }}
                                     >
                                         <td style={{ padding: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
-                                            {t.nombrePersona || `${t.nombre} ${t.apellido}`}
+                                            {getPersonNombre(t) || '-'}
+                                        </td>
+                                        <td style={{ padding: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
+                                            {getPersonApellido(t) || '-'}
                                         </td>
                                         <td style={{ padding: '0.75rem', borderBottom: '1px solid var(--border-color)' }}>
                                             {t.documento || t.Documento}

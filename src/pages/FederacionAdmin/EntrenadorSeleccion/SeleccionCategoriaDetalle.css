@@ -1,7 +1,7 @@
 /* Detalle de categoría — denso, alineado al listado de selecciones */
 
 .sel-detail-page {
-    max-width: 1200px;
+    max-width: var(--app-max-width, 1720px);
 }
 
 .sel-detail-actions {
@@ -148,10 +148,10 @@
 }
 
 /* Compat columnas documentación / acciones */
-.data-table th:nth-child(9),
-.data-table td:nth-child(9),
-.data-table th:nth-child(10),
-.data-table td:nth-child(10) {
+.sel-athletes-panel .data-table th:nth-child(10),
+.sel-athletes-panel .data-table td:nth-child(10),
+.sel-athletes-panel .data-table th:nth-child(11),
+.sel-athletes-panel .data-table td:nth-child(11) {
     width: 110px;
     min-width: 100px;
     text-align: center;

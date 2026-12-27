@@ -7,12 +7,36 @@ import Button from '../../../../components/common/Button';
 import ConfirmationModal from '../../../../components/common/ConfirmationModal';
 import DocumentUploadModal from '../../../../components/common/DocumentUploadModal';
 import DocumentViewerModal from '../../../../components/common/DocumentViewerModal';
-import { CATEGORIA_MAP, getCategoriaLabel, resolveAtletaCategoria, getEstadoPagoColor, getEstadoFichajeLabel, getEstadoFichajeColor } from '../../../../utils/enums';
+import {
+    CATEGORIA_MAP,
+    getCategoriaLabel,
+    resolveAtletaCategoria,
+    getEstadoPagoColor,
+    getEstadoFichajeLabel,
+    getEstadoFichajeColor,
+    getEstadoAptoLabel,
+    getEstadoAptoColor,
+    getSexoLabel,
+    getParentescoLabel,
+} from '../../../../utils/enums';
 import AssignTutorModal from './AssignTutorModal';
 import { buildAtletaUpdatePayload, getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../../utils/atletaUtils';
+import { calcEdad } from '../../../../components/common/TutorStatusCell';
+import useFederacionConfig from '../../../../hooks/useFederacionConfig';
 import FichajeService from '../../../../services/fichajeService';
 import notify from '../../../../services/notify';
 import './AtletaDetailModal.css';
+
+const formatDateNoShift = (raw) => {
+    if (!raw) return '—';
+    const str = String(raw).trim();
+    const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+        return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    }
+    const d = new Date(str);
+    return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('es-AR');
+};
 
 const selectBadgeStyle = {
     fontSize: '0.7rem',
@@ -28,11 +52,14 @@ const selectBadgeStyle = {
 
 const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '/dashboard/atletas' }) => {
     const navigate = useNavigate();
+    const superAdminFedMatch = returnPath.match(/^\/superadmin\/federacion\/([^/]+)/);
+    const { nombreBeca1, nombreBeca2 } = useFederacionConfig(superAdminFedMatch?.[1] || null);
     const [localAthlete, setLocalAthlete] = useState(athlete);
     const [savingField, setSavingField] = useState(null);
     const [tutores, setTutores] = useState([]);
     const [loadingTutor, setLoadingTutor] = useState(false);
     const [showAssignTutorModal, setShowAssignTutorModal] = useState(false);
+    const [selectedTutorDetail, setSelectedTutorDetail] = useState(null);
 
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [showViewerModal, setShowViewerModal] = useState(false);
@@ -56,22 +83,126 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
             let cancelled = false;
             const pid = getParticipanteId(athlete);
 
-            // Hidratar con el detalle completo (AtletaListDto de /Atleta/paged no incluye idClub, becas ni fechaAptoMedico)
+            // Hidratar de forma independiente (/Atleta/{id} primero, sin bloquearse por /Persona/{id})
             if (pid != null) {
+                const pickStr = (...vals) => {
+                    for (const v of vals) {
+                        if (v != null && String(v).trim() !== '' && String(v).trim() !== '-') {
+                            return String(v).trim();
+                        }
+                    }
+                    return '';
+                };
+
+                const extractSexo = (...sources) => {
+                    let sexoId = null;
+                    let sexoDisplay = '';
+                    for (const src of sources) {
+                        if (!src || typeof src !== 'object') continue;
+                        const raw = src.sexoId ?? src.SexoId ?? src.sexo ?? src.Sexo ?? null;
+                        if (sexoId == null && raw != null) {
+                            if (typeof raw === 'object') {
+                                sexoId = raw.id ?? raw.Id ?? null;
+                            } else if (Number.isFinite(Number(raw)) && Number(raw) > 0) {
+                                sexoId = Number(raw);
+                            }
+                        }
+                        if (!sexoDisplay) {
+                            const disp = pickStr(
+                                src.sexoDisplay,
+                                src.SexoDisplay,
+                                raw && typeof raw === 'object' ? (raw.nombre ?? raw.Nombre) : null
+                            );
+                            if (disp && !disp.includes('SportTrack_Sigdef')) {
+                                sexoDisplay = disp;
+                            }
+                        }
+                    }
+                    return { sexoId, sexoDisplay };
+                };
+
                 api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true })
                     .then((detail) => {
                         if (cancelled || !detail) return;
-                        setLocalAthlete((prev) => ({
-                            ...(prev || athlete),
-                            idClub: detail.idClub ?? detail.IdClub ?? detail.club?.idClub ?? prev?.idClub ?? null,
-                            club: detail.club ?? detail.Club ?? prev?.club ?? null,
-                            becadoEnard: detail.becadoEnard ?? detail.BecadoEnard ?? prev?.becadoEnard ?? false,
-                            becadoSdn: detail.becadoSdn ?? detail.BecadoSdn ?? prev?.becadoSdn ?? false,
-                            montoBeca: detail.montoBeca ?? detail.MontoBeca ?? prev?.montoBeca ?? 0,
-                            presentoAptoMedico: detail.presentoAptoMedico ?? detail.PresentoAptoMedico ?? prev?.presentoAptoMedico ?? false,
-                            fechaAptoMedico: detail.fechaAptoMedico ?? detail.FechaAptoMedico ?? prev?.fechaAptoMedico ?? null,
-                            fechaVencimientoApto: detail.fechaVencimientoApto ?? detail.FechaVencimientoApto ?? prev?.fechaVencimientoApto ?? null,
-                        }));
+                        const pDetail =
+                            detail.participante ??
+                            detail.Participante ??
+                            detail.persona ??
+                            detail.Persona ??
+                            {};
+                        const detailFecha =
+                            detail.fechaNacimiento ??
+                            detail.FechaNacimiento ??
+                            pDetail.fechaNacimiento ??
+                            pDetail.FechaNacimiento ??
+                            null;
+                        const { sexoId, sexoDisplay } = extractSexo(pDetail, detail);
+
+                        setLocalAthlete((prev) => {
+                            const base = prev || athlete;
+                            const fechaFinal = detailFecha ?? base?.fechaNacimiento ?? null;
+                            return {
+                                ...base,
+                                participante: detail.participante ?? detail.Participante ?? base?.participante,
+                                idClub: detail.idClub ?? detail.IdClub ?? detail.club?.idClub ?? base?.idClub ?? null,
+                                club: detail.club ?? detail.Club ?? base?.club ?? null,
+                                nombreClub:
+                                    detail.club?.nombre ??
+                                    detail.Club?.Nombre ??
+                                    detail.nombreClub ??
+                                    detail.NombreClub ??
+                                    base?.nombreClub ??
+                                    'Agente Libre',
+                                email: pickStr(pDetail.email, pDetail.Email, detail.email, detail.Email, base?.email),
+                                telefono: pickStr(pDetail.telefono, pDetail.Telefono, detail.telefono, detail.Telefono, base?.telefono),
+                                direccion: pickStr(pDetail.direccion, pDetail.Direccion, detail.direccion, detail.Direccion, base?.direccion),
+                                sexoId: sexoId ?? base?.sexoId ?? null,
+                                sexoDisplay: sexoDisplay || base?.sexoDisplay || '',
+                                fechaNacimiento: fechaFinal,
+                                edad:
+                                    detail.edad ??
+                                    detail.Edad ??
+                                    base?.edad ??
+                                    calcEdad(fechaFinal),
+                                fechaCreacion: detail.fechaCreacion ?? detail.FechaCreacion ?? base?.fechaCreacion ?? null,
+                                estadoFichaje: detail.estadoFichaje ?? detail.EstadoFichaje ?? base?.estadoFichaje,
+                                estaHabilitado: detail.estaHabilitado ?? detail.EstaHabilitado ?? base?.estaHabilitado,
+                                estadoApto: detail.estadoApto ?? detail.EstadoApto ?? base?.estadoApto,
+                                motivosBloqueo: detail.motivosBloqueo ?? detail.MotivosBloqueo ?? base?.motivosBloqueo ?? [],
+                                becadoEnard: detail.becadoEnard ?? detail.BecadoEnard ?? base?.becadoEnard ?? false,
+                                becadoSdn: detail.becadoSdn ?? detail.BecadoSdn ?? base?.becadoSdn ?? false,
+                                montoBeca: detail.montoBeca ?? detail.MontoBeca ?? base?.montoBeca ?? 0,
+                                presentoAptoMedico: detail.presentoAptoMedico ?? detail.PresentoAptoMedico ?? base?.presentoAptoMedico ?? false,
+                                fechaAptoMedico: detail.fechaAptoMedico ?? detail.FechaAptoMedico ?? base?.fechaAptoMedico ?? null,
+                                fechaVencimientoApto: detail.fechaVencimientoApto ?? detail.FechaVencimientoApto ?? base?.fechaVencimientoApto ?? null,
+                            };
+                        });
+                    })
+                    .catch(() => {});
+
+                // Complemento independiente desde /Persona/{id} (ej. sexoId cuando /Atleta/{id} legacy no lo trae)
+                api.get(`/Persona/${pid}`, { silentErrors: true, skipAudit: true })
+                    .then((personaRes) => {
+                        if (cancelled || !personaRes) return;
+                        const { sexoId, sexoDisplay } = extractSexo(personaRes);
+                        setLocalAthlete((prev) => {
+                            const base = prev || athlete;
+                            const fechaFinal =
+                                base?.fechaNacimiento ??
+                                personaRes.fechaNacimiento ??
+                                personaRes.FechaNacimiento ??
+                                null;
+                            return {
+                                ...base,
+                                email: pickStr(base?.email, personaRes.email, personaRes.Email),
+                                telefono: pickStr(base?.telefono, personaRes.telefono, personaRes.Telefono),
+                                direccion: pickStr(base?.direccion, personaRes.direccion, personaRes.Direccion),
+                                sexoId: base?.sexoId ?? sexoId ?? null,
+                                sexoDisplay: base?.sexoDisplay || sexoDisplay || '',
+                                fechaNacimiento: fechaFinal,
+                                edad: base?.edad ?? calcEdad(fechaFinal),
+                            };
+                        });
                     })
                     .catch(() => {});
             }
@@ -92,41 +223,121 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     }, [isOpen, athlete]);
 
     useEffect(() => {
-        if (isOpen && athlete && athlete.edad < 18) {
+        if (isOpen && athlete) {
             fetchTutorInfo();
         } else {
             setTutores([]);
+            setSelectedTutorDetail(null);
         }
     }, [isOpen, athlete]);
 
+    const formatParentescoValue = (raw, fallbackTipo = '') => {
+        if (raw != null && String(raw).trim() !== '') {
+            const num = Number(raw);
+            if (Number.isFinite(num)) {
+                const mapped = getParentescoLabel(num);
+                if (mapped && mapped !== 'Desconocido') return mapped;
+            }
+            const str = String(raw).trim();
+            if (str && str !== 'Desconocido') return str;
+        }
+        return fallbackTipo && String(fallbackTipo).trim() ? String(fallbackTipo).trim() : '—';
+    };
+
     const fetchTutorInfo = async () => {
+        const pid = getParticipanteId(athlete);
+        if (pid == null) {
+            setTutores([]);
+            return;
+        }
         setLoadingTutor(true);
         try {
-            const relRes = await api.get('/AtletaTutor');
-            const relaciones = (relRes || []).filter((r) => {
+            const [relRes, tutoresListRes] = await Promise.all([
+                api.get('/AtletaTutor', { silentErrors: true, skipAudit: true }).catch(() => []),
+                api.get('/Tutor', { silentErrors: true, skipAudit: true }).catch(() => []),
+            ]);
+            const allRels = Array.isArray(relRes) ? relRes : [];
+            const relaciones = allRels.filter((r) => {
                 const relAtletaId = Number(
                     r.idAtleta ?? r.IdAtleta ?? r.participanteId ?? r.ParticipanteId
                 );
-                return relAtletaId === Number(athlete.idPersona ?? athlete.participanteId);
+                return relAtletaId === Number(pid);
             });
+            const tutoresMap = new Map(
+                (Array.isArray(tutoresListRes) ? tutoresListRes : []).map((x) => [
+                    Number(x.participanteId ?? x.ParticipanteId ?? x.idPersona ?? x.IdPersona),
+                    x,
+                ])
+            );
 
             if (relaciones.length > 0) {
                 const tutoresPromesas = relaciones.map(async (rel) => {
-                    const tutorId = rel.idTutor || rel.IdTutor;
-                    try {
-                        const tutorRes = await api.get(`/Persona/${tutorId}`);
-                        return {
-                            idRelacion: rel.id || rel.idAtletaTutor,
-                            idTutor: tutorId,
-                            nombre: tutorRes.nombre || tutorRes.Nombre,
-                            apellido: tutorRes.apellido || tutorRes.Apellido,
-                            documento: tutorRes.documento || tutorRes.Documento,
-                            telefono: tutorRes.telefono || tutorRes.Telefono,
-                            parentesco: rel.idParentesco || rel.IdParentesco,
-                        };
-                    } catch {
-                        return { idTutor: tutorId, nombre: 'Error', apellido: 'al cargar' };
-                    }
+                    const tutorId = rel.idTutor ?? rel.IdTutor;
+                    const parentescoRaw = rel.parentesco ?? rel.Parentesco ?? rel.idParentesco ?? rel.IdParentesco;
+                    const [tutorDto, personaRes] = await Promise.all([
+                        api.get(`/Tutor/${tutorId}`, { silentErrors: true, skipAudit: true }).catch(() => null),
+                        api.get(`/Persona/${tutorId}`, { silentErrors: true, skipAudit: true }).catch(() => null),
+                    ]);
+
+                    const tList = tutoresMap.get(Number(tutorId)) || {};
+                    const t = tutorDto || {};
+                    const tPart = t.participante || t.Participante || t.persona || t.Persona || {};
+                    const p = personaRes || {};
+                    const pickVal = (...vals) => {
+                        for (const v of vals) {
+                            if (v != null && String(v).trim() !== '' && String(v).trim() !== '-') {
+                                return String(v).trim();
+                            }
+                        }
+                        return '';
+                    };
+
+                    const nombre = pickVal(tPart.nombre, tPart.Nombre, p.nombre, p.Nombre, t.nombre, t.Nombre);
+                    const apellido = pickVal(tPart.apellido, tPart.Apellido, p.apellido, p.Apellido, t.apellido, t.Apellido);
+                    const nombreCompleto =
+                        `${nombre} ${apellido}`.trim() ||
+                        pickVal(tList.nombrePersona, tList.NombrePersona, t.nombrePersona, t.NombrePersona, rel.nombreTutor, rel.NombreTutor) ||
+                        `Tutor #${tutorId}`;
+
+                    const fechaNacimiento =
+                        tPart.fechaNacimiento ??
+                        tPart.FechaNacimiento ??
+                        p.fechaNacimiento ??
+                        p.FechaNacimiento ??
+                        null;
+
+                    const atletasRepresentados = Array.isArray(t.atletasTutores ?? t.AtletasTutores)
+                        ? (t.atletasTutores ?? t.AtletasTutores).map((at) => ({
+                              id: at.participanteId ?? at.ParticipanteId ?? at.idAtleta,
+                              nombre: at.nombreAtleta ?? at.NombreAtleta ?? 'Atleta',
+                              club: at.nombreClub ?? at.NombreClub ?? 'Agente Libre',
+                          }))
+                        : allRels
+                              .filter((r) => Number(r.idTutor ?? r.IdTutor) === Number(tutorId))
+                              .map((r) => ({
+                                  id: r.participanteId ?? r.ParticipanteId ?? r.idAtleta ?? r.IdAtleta,
+                                  nombre: r.nombreAtleta ?? r.NombreAtleta ?? 'Atleta',
+                                  club: r.nombreClub ?? r.NombreClub ?? 'Agente Libre',
+                              }));
+
+                    const tipoTutor = pickVal(t.tipoTutor, t.TipoTutor, tList.tipoTutor, tList.TipoTutor);
+
+                    return {
+                        idRelacion: rel.id ?? rel.idAtletaTutor ?? rel.IdAtletaTutor,
+                        idTutor: tutorId,
+                        nombre,
+                        apellido,
+                        nombreCompleto,
+                        documento: pickVal(tPart.documento, tPart.Documento, p.documento, p.Documento, p.dni, p.Dni, tList.documento, tList.Documento, t.documento, t.Documento) || '—',
+                        telefono: pickVal(tPart.telefono, tPart.Telefono, p.telefono, p.Telefono, tList.telefono, tList.Telefono, t.telefono, t.Telefono) || '—',
+                        email: pickVal(tPart.email, tPart.Email, p.email, p.Email, tList.email, tList.Email, t.email, t.Email) || '—',
+                        direccion: pickVal(tPart.direccion, tPart.Direccion, p.direccion, p.Direccion, tList.direccion, tList.Direccion, t.direccion, t.Direccion) || '—',
+                        fechaNacimiento,
+                        edad: calcEdad(fechaNacimiento),
+                        tipoTutor,
+                        parentescoLabel: formatParentescoValue(parentescoRaw, tipoTutor),
+                        atletasRepresentados,
+                    };
                 });
                 setTutores(await Promise.all(tutoresPromesas));
             } else {
@@ -363,9 +574,28 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const categoriaSelectValue = resolvedCategoria.isCatalogOnly
         ? '__catalog__'
         : (resolvedCategoria.enumId != null ? String(resolvedCategoria.enumId) : '');
-    const editAthletePath = `${returnPath.replace(/\/$/, '')}/editar/${athlete.idPersona}`;
-    const edadNum = Number(view.edad);
+    const resolvedPid = getParticipanteId(athlete);
+    const superAdminMatch = returnPath.match(/^\/superadmin\/federacion\/([^/]+)/);
+    const editAthletePath = superAdminMatch
+        ? `/superadmin/federacion/${superAdminMatch[1]}/atletas/editar/${resolvedPid}`
+        : returnPath.startsWith('/club')
+            ? `/club/atletas/editar/${resolvedPid}`
+            : `/dashboard/atletas/editar/${resolvedPid}`;
+    const fechaNacimientoResolved =
+        view.fechaNacimiento ??
+        view.FechaNacimiento ??
+        view.participante?.fechaNacimiento ??
+        view.Participante?.FechaNacimiento ??
+        view.persona?.fechaNacimiento ??
+        null;
+    const rawEdad = view.edad ?? view.Edad;
+    const parsedEdad =
+        rawEdad != null && rawEdad !== '' && Number.isFinite(Number(rawEdad))
+            ? Number(rawEdad)
+            : calcEdad(fechaNacimientoResolved);
+    const edadNum = parsedEdad != null ? Number(parsedEdad) : NaN;
     const hasEdad = Number.isFinite(edadNum) && edadNum >= 0 && edadNum <= 120;
+    const esMenor = hasEdad && edadNum < 18;
     const estadoFichaje = Number(view.estadoFichaje ?? view.EstadoFichaje ?? 0);
     const dadoDeBaja = Boolean(view.dadoDeBaja ?? view.DadoDeBaja) || estadoFichaje === 4;
     const esDelegado = Boolean(view.esDelegado ?? view.EsDelegado);
@@ -374,6 +604,49 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const puedeDejarDeSerAtleta = (esDelegado || esTutor || esEntrenador) && !dadoDeBaja;
     const rolesOtrosTexto = formatSecondaryRolesLabel({ esDelegado, esTutor, esEntrenador });
     const puedeRevisarFichaje = estadoFichaje === 0 || estadoFichaje === 1;
+
+    const pNested = view.participante ?? view.Participante ?? view.persona ?? view.Persona ?? {};
+    const cleanText = (...vals) => {
+        for (const v of vals) {
+            if (v != null && String(v).trim() !== '' && String(v).trim() !== '-') {
+                return String(v).trim();
+            }
+        }
+        return '—';
+    };
+    const emailDisplay = cleanText(view.email, view.Email, pNested.email, pNested.Email);
+    const telefonoDisplay = cleanText(view.telefono, view.Telefono, pNested.telefono, pNested.Telefono);
+    const direccionDisplay = cleanText(view.direccion, view.Direccion, pNested.direccion, pNested.Direccion);
+    const sexoIdResolved = view.sexoId ?? view.SexoId ?? pNested.sexoId ?? pNested.SexoId ?? null;
+    const sexoDisplayRaw = cleanText(
+        view.sexoDisplay,
+        view.SexoDisplay,
+        pNested.sexoDisplay,
+        pNested.SexoDisplay
+    );
+    const sexoDisplay =
+        sexoDisplayRaw !== '—' && !sexoDisplayRaw.includes('SportTrack_Sigdef')
+            ? sexoDisplayRaw
+            : (sexoIdResolved != null && Number(sexoIdResolved) > 0 ? getSexoLabel(Number(sexoIdResolved)) : '—');
+
+    const estaHabilitado = Boolean(view.estaHabilitado ?? view.EstaHabilitado);
+    const estadoApto = view.estadoApto ?? view.EstadoApto ?? (view.presentoAptoMedico ? 'SinVencimientoInformado' : 'Faltante');
+    const fechaVencApto = view.fechaVencimientoApto ?? view.FechaVencimientoApto ?? null;
+    const fechaCreacion = view.fechaCreacion ?? view.FechaCreacion ?? null;
+    const motivosBloqueo = Array.isArray(view.motivosBloqueo ?? view.MotivosBloqueo)
+        ? (view.motivosBloqueo ?? view.MotivosBloqueo)
+        : [];
+    const becadoEnard = Boolean(view.becadoEnard ?? view.BecadoEnard);
+    const becadoSdn = Boolean(view.becadoSdn ?? view.BecadoSdn);
+    const montoBeca = Number(view.montoBeca ?? view.MontoBeca ?? 0);
+    const becasActivas = [
+        becadoEnard ? nombreBeca1 : null,
+        becadoSdn ? nombreBeca2 : null,
+    ].filter(Boolean);
+    const becaDisplay =
+        becasActivas.length > 0 || montoBeca > 0
+            ? `${becasActivas.length > 0 ? becasActivas.join(' / ') : 'Beca'}${montoBeca > 0 ? ` — $${montoBeca.toLocaleString('es-AR')}` : ''}`
+            : 'Sin beca';
 
     const handleDejarDeSerAtletaClick = () => {
         if (!participanteId) return;
@@ -448,7 +721,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                             </Button>
                         )}
 
-                        {athlete.edad < 18 && (
+                        {esMenor && (
                             <Button
                                 variant="primary"
                                 onClick={() => setShowAssignTutorModal(true)}
@@ -498,6 +771,8 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         </div>
                     )}
 
+                    <div className="atleta-ficha-section-title first">Datos Personales y Contacto</div>
+
                     <div>
                         <label className="detail-label">Nombre Completo</label>
                         <div className="detail-value">
@@ -508,6 +783,40 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         <label className="detail-label">Documento</label>
                         <div className="detail-value">{view.documento || view.Documento || '—'}</div>
                     </div>
+                    <div>
+                        <label className="detail-label">Fecha de Nacimiento</label>
+                        <div className="detail-value">
+                            {formatDateNoShift(fechaNacimientoResolved)}
+                            {hasEdad ? ` (${edadNum} años)` : ''}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="detail-label">Sexo</label>
+                        <div className="detail-value">{sexoDisplay}</div>
+                    </div>
+                    <div>
+                        <label className="detail-label">Email</label>
+                        <div className="detail-value">{emailDisplay}</div>
+                    </div>
+                    <div>
+                        <label className="detail-label">Teléfono</label>
+                        <div className="detail-value">{telefonoDisplay}</div>
+                    </div>
+
+                    <div className="atleta-ficha-span-2">
+                        <label className="detail-label">Dirección</label>
+                        <div className="detail-value">{direccionDisplay}</div>
+                    </div>
+                    <div>
+                        <label className="detail-label">Fecha de Alta</label>
+                        <div className="detail-value">
+                            {formatDateNoShift(fechaCreacion)}
+                        </div>
+                    </div>
+
+                    <div className="atleta-ficha-section-title">Datos Deportivos y Estado</div>
+
                     <div>
                         <label className="detail-label">Club</label>
                         <div className="detail-value">{view.nombreClub || 'Agente Libre'}</div>
@@ -601,48 +910,89 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                     </div>
 
                     <div>
-                        <label className="detail-label">Fecha de Nacimiento</label>
+                        <label className="detail-label">Habilitación</label>
                         <div className="detail-value">
-                            {view.fechaNacimiento ? new Date(view.fechaNacimiento).toLocaleDateString() : '—'}
-                            {hasEdad ? ` (${edadNum} años)` : ''}
+                            <span className={`badge badge-${estaHabilitado ? 'success' : 'secondary'}`}>
+                                {estaHabilitado ? 'Habilitado' : 'No habilitado'}
+                            </span>
+                            {!estaHabilitado && motivosBloqueo.length > 0 && (
+                                <div className="detail-hint">{motivosBloqueo.join(' · ')}</div>
+                            )}
                         </div>
                     </div>
 
-                    {athlete.edad < 18 && (
+                    <div>
+                        <label className="detail-label">Apto Médico</label>
+                        <div className="detail-value">
+                            <span className={`badge badge-${getEstadoAptoColor(estadoApto)}`}>
+                                {getEstadoAptoLabel(estadoApto)}
+                            </span>
+                            {fechaVencApto && (
+                                <div className="detail-hint">
+                                    Vence: {formatDateNoShift(fechaVencApto)}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="detail-label">Becas</label>
+                        <div className="detail-value">{becaDisplay}</div>
+                    </div>
+
+                    <div>
+                        <label className="detail-label">Roles en el Sistema</label>
+                        <div className="detail-value">
+                            {rolesOtrosTexto ? `Atleta · ${rolesOtrosTexto}` : 'Atleta'}
+                        </div>
+                    </div>
+
+                    {(esMenor || tutores.length > 0) && (
                         <div style={{ gridColumn: '1 / -1' }}>
                             <label className="detail-label">Tutor(es) Responsables</label>
-                            <div className="detail-value" style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                            <div className="detail-value" style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
                                 {loadingTutor ? (
-                                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.75rem' }}>Cargando...</span>
+                                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}>Cargando...</span>
                                 ) : tutores.length > 0 ? (
                                     tutores.map((t, idx) => (
                                         <div
-                                            key={idx}
-                                            style={{
-                                                padding: '0.3rem 0.6rem',
-                                                backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                                                borderRadius: '4px',
-                                                border: '1px solid var(--border-color)',
-                                                display: 'flex',
-                                                justifyContent: 'space-between',
-                                                alignItems: 'center',
+                                            key={t.idTutor ?? idx}
+                                            role="button"
+                                            tabIndex={0}
+                                            className="atleta-tutor-card"
+                                            onClick={() => setSelectedTutorDetail(t)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    setSelectedTutorDetail(t);
+                                                }
                                             }}
                                         >
-                                            <div style={{ fontSize: '0.8rem' }}>
-                                                <span style={{ fontWeight: 600, color: 'var(--primary)' }}>{t.nombre} {t.apellido}</span>
-                                                <span style={{ color: 'var(--text-secondary)', marginLeft: '8px', fontSize: '0.75rem' }}>
-                                                    DNI: {t.documento} | Tel: {t.telefono || 'N/A'}
+                                            <div className="atleta-tutor-card-info">
+                                                <span className="atleta-tutor-card-name">
+                                                    {t.nombreCompleto || `${t.nombre} ${t.apellido}`.trim()}
+                                                </span>
+                                                <span className="atleta-tutor-card-meta">
+                                                    {t.parentescoLabel && t.parentescoLabel !== '—' ? `${t.parentescoLabel} · ` : ''}
+                                                    DNI: {t.documento} | Tel: {t.telefono}
                                                 </span>
                                             </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="text-danger"
-                                                onClick={() => handleUnlinkTutor(t.idRelacion, t.idTutor)}
-                                                style={{ padding: '0px' }}
-                                            >
-                                                <XCircle size={12} />
-                                            </Button>
+                                            <div className="atleta-tutor-card-actions">
+                                                <span className="atleta-tutor-card-link">Ver detalle →</span>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    className="text-danger"
+                                                    title="Desvincular tutor"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        handleUnlinkTutor(t.idRelacion, t.idTutor);
+                                                    }}
+                                                    style={{ padding: '2px' }}
+                                                >
+                                                    <XCircle size={14} />
+                                                </Button>
+                                            </div>
                                         </div>
                                     ))
                                 ) : (
@@ -726,6 +1076,101 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                     athlete={athlete}
                     onSuccess={handleAssignSuccess}
                 />
+            )}
+
+            {selectedTutorDetail && (
+                <Modal
+                    isOpen={!!selectedTutorDetail}
+                    onClose={() => setSelectedTutorDetail(null)}
+                    title="Detalles del Tutor"
+                    size="medium"
+                    footer={
+                        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', width: '100%' }}>
+                            <Button variant="secondary" onClick={() => setSelectedTutorDetail(null)}>
+                                Cerrar
+                            </Button>
+                            <Button
+                                variant="primary"
+                                icon={Edit}
+                                onClick={() => {
+                                    const tutorId = selectedTutorDetail.idTutor;
+                                    const editTutorPath = superAdminMatch
+                                        ? `/superadmin/federacion/${superAdminMatch[1]}/tutores/${tutorId}/edit`
+                                        : returnPath.startsWith('/club')
+                                            ? `/club/tutores/editar/${tutorId}`
+                                            : `/dashboard/tutores/${tutorId}/edit`;
+                                    setSelectedTutorDetail(null);
+                                    onClose();
+                                    navigate(editTutorPath, { state: { returnPath } });
+                                }}
+                            >
+                                Editar Tutor
+                            </Button>
+                        </div>
+                    }
+                >
+                    <div className="atleta-tutor-detail-grid">
+                        <div>
+                            <label className="detail-label">Nombre Completo</label>
+                            <div className="detail-value">
+                                {selectedTutorDetail.nombreCompleto || `${selectedTutorDetail.nombre} ${selectedTutorDetail.apellido}`.trim() || '—'}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="detail-label">DNI</label>
+                            <div className="detail-value">{selectedTutorDetail.documento || '—'}</div>
+                        </div>
+                        <div>
+                            <label className="detail-label">Parentesco</label>
+                            <div className="detail-value">
+                                {selectedTutorDetail.parentescoLabel || '—'}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="detail-label">Fecha de Nacimiento</label>
+                            <div className="detail-value">
+                                {formatDateNoShift(selectedTutorDetail.fechaNacimiento)}
+                                {selectedTutorDetail.edad != null ? ` (${selectedTutorDetail.edad} años)` : ''}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="detail-label">Teléfono</label>
+                            <div className="detail-value">{selectedTutorDetail.telefono || '—'}</div>
+                        </div>
+                        <div>
+                            <label className="detail-label">Email</label>
+                            <div className="detail-value">{selectedTutorDetail.email || '—'}</div>
+                        </div>
+                        <div style={{ gridColumn: '1 / -1' }}>
+                            <label className="detail-label">Dirección</label>
+                            <div className="detail-value">{selectedTutorDetail.direccion || '—'}</div>
+                        </div>
+                        {Array.isArray(selectedTutorDetail.atletasRepresentados) && selectedTutorDetail.atletasRepresentados.length > 0 && (
+                            <div style={{ gridColumn: '1 / -1' }}>
+                                <label className="detail-label">Atletas Representados</label>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: '0.25rem' }}>
+                                    {selectedTutorDetail.atletasRepresentados.map((at, idx) => (
+                                        <div
+                                            key={at.id ?? idx}
+                                            style={{
+                                                padding: '0.45rem 0.7rem',
+                                                borderRadius: '8px',
+                                                border: '1px solid var(--surface-border, var(--border-color))',
+                                                background: 'var(--surface-subtle, rgba(255, 255, 255, 0.03))',
+                                                fontSize: '0.84rem',
+                                            }}
+                                        >
+                                            <strong>{at.nombre}</strong>
+                                            <span style={{ color: 'var(--text-secondary)', marginLeft: '0.5rem', fontSize: '0.78rem' }}>
+                                                Club: {at.club}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </Modal>
             )}
 
             <ConfirmationModal

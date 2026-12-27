@@ -6,7 +6,9 @@ import Button from '../../components/common/Button';
 import FormField from '../../components/forms/FormField';
 import PageHeader from '../../components/common/PageHeader';
 import { useDevice } from '../../hooks/useDevice';
-import { Search, ClipboardList, Trash2, Download, RefreshCw } from 'lucide-react';
+import { Search, ClipboardList, Trash2, Download, RefreshCw, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../utils/personName';
 import { getClubId } from '../../utils/apiHelpers';
 import notify from '../../services/notify';
 import './RegistroInscripciones.css';
@@ -60,6 +62,11 @@ const RegistroInscripciones = ({ modo = 'admin' }) => {
     const [filtroBusqueda, setFiltroBusqueda] = useState('');
     const [filtroEventoId, setFiltroEventoId] = useState('');
     const [filtroClubId, setFiltroClubId] = useState('');
+    const { items: sortedInscripciones, requestSort, sortConfig } = useSort(
+        inscripciones,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const loadCatalogos = useCallback(async () => {
         try {
@@ -225,7 +232,18 @@ const RegistroInscripciones = ({ modo = 'admin' }) => {
                     <table className="data-table">
                         <thead>
                             <tr>
-                                <th>Atleta</th>
+                                <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                    <div className="header-content">
+                                        Nombre
+                                        {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
+                                <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                    <div className="header-content">
+                                        Apellido
+                                        {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
                                 <th>Documento</th>
                                 {esAdmin && <th>Club</th>}
                                 <th>Evento</th>
@@ -239,16 +257,17 @@ const RegistroInscripciones = ({ modo = 'admin' }) => {
                         <tbody>
                             {loading ? (
                                 <tr className="inscripciones-empty-row">
-                                    <td colSpan={esAdmin ? 9 : 7} data-label="" className="text-center">Cargando...</td>
+                                    <td colSpan={esAdmin ? 10 : 8} data-label="" className="text-center">Cargando...</td>
                                 </tr>
-                            ) : inscripciones.length === 0 ? (
+                            ) : sortedInscripciones.length === 0 ? (
                                 <tr className="inscripciones-empty-row">
-                                    <td colSpan={esAdmin ? 9 : 7} data-label="" className="text-center">No hay inscripciones registradas</td>
+                                    <td colSpan={esAdmin ? 10 : 8} data-label="" className="text-center">No hay inscripciones registradas</td>
                                 </tr>
                             ) : (
-                                inscripciones.map((row) => (
+                                sortedInscripciones.map((row) => (
                                     <tr key={row.id}>
-                                        <td data-label="Atleta">{row.participanteNombre || '-'}</td>
+                                        <td data-label="Nombre">{getPersonNombre(row) || '-'}</td>
+                                        <td data-label="Apellido">{getPersonApellido(row) || '-'}</td>
                                         <td data-label="Documento">{row.participanteDocumento || '-'}</td>
                                         {esAdmin && <td data-label="Club">{row.clubNombre || '-'}</td>}
                                         <td data-label="Evento">{row.eventoNombre || '-'}</td>

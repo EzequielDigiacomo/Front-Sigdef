@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
     DollarSign,
     Users,
@@ -115,6 +116,11 @@ const normalizeAtleta = (a) => {
 const ClubPagos = () => {
     const { user } = useAuth();
     const clubId = getClubId(user);
+    const location = useLocation();
+    const [searchParams] = useSearchParams();
+    const preselectAfiliacion =
+        searchParams.get('concepto') === 'afiliacion' ||
+        Boolean(location.state?.preselectAfiliacion);
 
     const [activeTab, setActiveTab] = useState('informar');
     const [loading, setLoading] = useState(true);
@@ -127,10 +133,19 @@ const ClubPagos = () => {
 
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedIds, setSelectedIds] = useState([]);
-    const [incluyeClub, setIncluyeClub] = useState(false);
+    const [incluyeClub, setIncluyeClub] = useState(preselectAfiliacion);
 
     const [monto, setMonto] = useState('');
     const [montoManual, setMontoManual] = useState(false);
+
+    useEffect(() => {
+        if (preselectAfiliacion) {
+            setActiveTab('informar');
+            setIncluyeClub(true);
+            setSelectedIds([]);
+            setMontoManual(false);
+        }
+    }, [preselectAfiliacion]);
     const [medioPago, setMedioPago] = useState(MEDIOS_PAGO[0]);
     const [referencia, setReferencia] = useState('');
     const [notas, setNotas] = useState('');

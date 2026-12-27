@@ -18,6 +18,7 @@ import DocumentViewerModal from '../../../components/common/DocumentViewerModal'
 import { getEstadoPagoLabel, getEstadoPagoColor, getCategoriaLabel, PARENTESCO_MAP, getEstadoFichajeLabel, getEstadoFichajeColor, getEstadoAptoLabel, getEstadoAptoColor } from '../../../utils/enums';
 import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatusCell';
 import { getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
 import notify from '../../../services/notify';
@@ -670,15 +671,26 @@ const ClubAtletas = () => {
                     <DataTable
                         columns={[
                             {
-                                key: 'nombrePersona',
+                                key: 'nombre',
                                 label: 'Nombre',
+                                sortValue: (row) => getPersonNombre(row),
                                 render: (_value, row) => (
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', opacity: row.dadoDeBaja ? 0.72 : 1 }}>
-                                        <span>{row.nombrePersona}</span>
+                                        <span>{getPersonNombre(row) || '-'}</span>
                                         {row.dadoDeBaja && (
                                             <span className="badge badge-sm badge-danger">Dado de baja</span>
                                         )}
                                     </div>
+                                ),
+                            },
+                            {
+                                key: 'apellido',
+                                label: 'Apellido',
+                                sortValue: (row) => getPersonApellido(row),
+                                render: (_value, row) => (
+                                    <span style={{ opacity: row.dadoDeBaja ? 0.72 : 1 }}>
+                                        {getPersonApellido(row) || '-'}
+                                    </span>
                                 ),
                             },
                             { key: 'documento', label: 'DNI' },

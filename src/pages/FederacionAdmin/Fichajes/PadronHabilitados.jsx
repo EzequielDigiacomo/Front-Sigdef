@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { Download, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { Download, RefreshCw, Search, ShieldCheck, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { useSort } from '../../../hooks/useSort';
+import { getPersonNameParts, getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import FichajeService from '../../../services/fichajeService';
 import { api } from '../../../services/api';
 import Card from '../../../components/common/Card';
@@ -16,19 +18,24 @@ import {
 } from '../../../utils/enums';
 import { getClubId, withFederationScope } from '../../../utils/apiHelpers';
 
-const normalize = (item) => ({
-    id: item.participanteId ?? item.ParticipanteId,
-    nombre: item.nombrePersona ?? item.NombrePersona ?? '',
-    documento: item.documento ?? item.Documento ?? '',
-    club: item.nombreClub ?? item.NombreClub ?? '—',
-    categoria: item.categoria ?? item.Categoria,
-    estadoPago: item.estadoPago ?? item.EstadoPago,
-    estadoFichaje: item.estadoFichaje ?? item.EstadoFichaje,
-    estadoApto: item.estadoApto ?? item.EstadoApto,
-    estaHabilitado: !!(item.estaHabilitado ?? item.EstaHabilitado),
-    motivos: item.motivosBloqueo ?? item.MotivosBloqueo ?? [],
-    vencimientoApto: item.fechaVencimientoApto ?? item.FechaVencimientoApto,
-});
+const normalize = (item) => {
+    const parts = getPersonNameParts(item);
+    return {
+        id: item.participanteId ?? item.ParticipanteId,
+        nombre: parts.nombre,
+        apellido: parts.apellido,
+        nombrePersona: item.nombrePersona ?? item.NombrePersona ?? `${parts.nombre} ${parts.apellido}`.trim(),
+        documento: item.documento ?? item.Documento ?? '',
+        club: item.nombreClub ?? item.NombreClub ?? '—',
+        categoria: item.categoria ?? item.Categoria,
+        estadoPago: item.estadoPago ?? item.EstadoPago,
+        estadoFichaje: item.estadoFichaje ?? item.EstadoFichaje,
+        estadoApto: item.estadoApto ?? item.EstadoApto,
+        estaHabilitado: !!(item.estaHabilitado ?? item.EstaHabilitado),
+        motivos: item.motivosBloqueo ?? item.MotivosBloqueo ?? [],
+        vencimientoApto: item.fechaVencimientoApto ?? item.FechaVencimientoApto,
+    };
+};
 
 const PadronHabilitados = ({ modo = 'admin' }) => {
     const { fedId } = useParams();
@@ -43,6 +50,11 @@ const PadronHabilitados = ({ modo = 'admin' }) => {
     const [clubId, setClubId] = useState('');
     const [busqueda, setBusqueda] = useState('');
     const [alert, setAlert] = useState(null);
+    const { items: sortedItems, requestSort, sortConfig } = useSort(
+        items,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const showAlert = (type, message) => {
         setAlert({ type, message });
@@ -82,10 +94,11 @@ const PadronHabilitados = ({ modo = 'admin' }) => {
     }, [load, busqueda]);
 
     const exportCsv = () => {
-        if (items.length === 0) return;
-        const headers = ['Atleta', 'Documento', 'Club', 'Categoría', 'Pago', 'Fichaje', 'Apto', 'Habilitado', 'Motivos'];
-        const rows = items.map((r) => [
+        if (sortedItems.length === 0) return;
+        const headers = ['Nombre', 'Apellido', 'Documento', 'Club', 'Categoría', 'Pago', 'Fichaje', 'Apto', 'Habilitado', 'Motivos'];
+        const rows = sortedItems.map((r) => [
             r.nombre,
+            r.apellido,
             r.documento,
             r.club,
             getCategoriaLabel(r.categoria),
@@ -161,7 +174,18 @@ const PadronHabilitados = ({ modo = 'admin' }) => {
                     <table className="data-table">
                         <thead>
                             <tr>
-                                <th>Atleta</th>
+                                <th className="sortable-header" onClick={() => requestSort('nombre')}>
+                                    <div className="header-content">
+                                        Nombre
+                                        {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
+                                <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                    <div className="header-content">
+                                        Apellido
+                                        {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
                                 <th>Club</th>
                                 <th>Categoría</th>
                                 <th>Pago</th>
@@ -171,10 +195,10 @@ const PadronHabilitados = ({ modo = 'admin' }) => {
                         </thead>
                         <tbody>
                             {loading ? (
-                                <tr><td colSpan="6" className="text-center">Cargando...</td></tr>
-                            ) : items.length === 0 ? (
+                                <tr><td colSpan="7" className="text-center">Cargando...</td></tr>
+                            ) : sortedItems.length === 0 ? (
                                 <tr>
-                                    <td colSpan="6" className="text-center" style={{ padding: '1.5rem 1rem' }}>
+                                    <td colSpan="7" className="text-center" style={{ padding: '1.5rem 1rem' }}>
                                         <div style={{ color: 'var(--text-secondary)', maxWidth: 520, margin: '0 auto' }}>
                                             {soloHabilitados ? (
                                                 <>
@@ -206,15 +230,16 @@ const PadronHabilitados = ({ modo = 'admin' }) => {
                                         </div>
                                     </td>
                                 </tr>
-                            ) : items.map((row) => (
+                            ) : sortedItems.map((row) => (
                                 <tr key={row.id}>
                                     <td>
-                                        <strong>{row.nombre}</strong>
+                                        <strong>{getPersonNombre(row) || '—'}</strong>
                                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{row.documento}</div>
                                         {!row.estaHabilitado && row.motivos?.length > 0 && (
                                             <div style={{ fontSize: '0.75rem', color: 'var(--danger)' }}>{row.motivos.join(' · ')}</div>
                                         )}
                                     </td>
+                                    <td><strong>{getPersonApellido(row) || '—'}</strong></td>
                                     <td>{row.club}</td>
                                     <td>{getCategoriaLabel(row.categoria)}</td>
                                     <td>{getEstadoPagoLabel(row.estadoPago)}</td>

@@ -22,6 +22,7 @@ import {
     getEstadoPagoLabel,
 } from '../../../../utils/enums';
 import { calcEdad } from '../../../../components/common/TutorStatusCell';
+import { getPersonNameParts } from '../../../../utils/personName';
 import './ExportAtletasModal.css';
 
 const AGENTE_LIBRE_KEY = '__AGENTE_LIBRE__';
@@ -383,8 +384,10 @@ const ExportAtletasModal = ({
     };
 
     const mapAtletaRow = (a) => {
+        const { nombre, apellido } = getPersonNameParts(a);
         const row = {
-            'Nombre Completo': a.nombrePersona,
+            'Nombre': nombre || '-',
+            'Apellido': apellido || '-',
             'DNI': a.documento,
             'Fecha Nacimiento': formatDateAR(a.fechaNacimiento),
             'Edad': a.edad,

@@ -46,12 +46,44 @@
     font-size: 0.9rem;
     color: var(--text-primary);
     word-break: break-word;
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
 }
 
 .atleta-ficha .detail-hint {
     margin-top: 0.25rem;
-    font-size: 0.68rem;
+    font-size: 0.72rem;
     color: var(--text-secondary);
+    white-space: normal;
+    overflow: visible;
+    line-height: 1.35;
+}
+
+.atleta-ficha-section-title {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--primary);
+    padding-top: 0.5rem;
+    margin-top: 0.15rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.atleta-ficha-section-title.first {
+    border-top: none;
+    padding-top: 0;
+    margin-top: 0;
+}
+
+.atleta-ficha-span-2 {
+    grid-column: span 2;
 }
 
 .atleta-ficha-docs {
@@ -78,8 +110,90 @@
     padding: 0.5rem 0;
 }
 
+.atleta-tutor-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: 8px;
+    border: 1px solid var(--surface-border, var(--border-color));
+    background: var(--surface-subtle, rgba(255, 255, 255, 0.03));
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.atleta-tutor-card:hover {
+    border-color: var(--primary);
+    background: var(--surface-card-hover, rgba(59, 130, 246, 0.08));
+}
+
+.atleta-tutor-card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-width: 0;
+}
+
+.atleta-tutor-card-name {
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-primary);
+}
+
+.atleta-tutor-card-meta {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.atleta-tutor-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-shrink: 0;
+}
+
+.atleta-tutor-card-link {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--primary);
+    white-space: nowrap;
+}
+
+.atleta-tutor-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 1.25rem;
+    padding: 1.25rem 1.5rem;
+}
+
+.atleta-tutor-detail-grid .detail-label {
+    font-size: 0.7rem;
+    margin-bottom: 2px;
+    display: block;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.atleta-tutor-detail-grid .detail-value {
+    font-size: 0.92rem;
+    color: var(--text-primary);
+    white-space: normal;
+    overflow: visible;
+    word-break: break-word;
+}
+
 @media (max-width: 720px) {
     .atleta-ficha {
+        grid-template-columns: 1fr;
+    }
+
+    .atleta-ficha-span-2 {
+        grid-column: auto;
+    }
+
+    .atleta-tutor-detail-grid {
         grid-template-columns: 1fr;
     }
 }

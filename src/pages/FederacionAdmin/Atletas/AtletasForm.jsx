@@ -74,6 +74,7 @@ const AtletasForm = () => {
         becadoSdn: false,
         montoBeca: 0,
         presentoAptoMedico: false,
+        fechaAptoMedico: '',
         fechaVencimientoApto: '',
         estadoPago: 0,
         perteneceSeleccion: false
@@ -160,11 +161,13 @@ const AtletasForm = () => {
             const edad = calcularEdad(formData.fechaNacimiento);
             setEsMenor(edad < 18);
 
-            // Auto-assign category based on age
-            const autoCategory = getCategoryByAge(edad);
-            setFormData(prev => ({ ...prev, categoria: autoCategory }));
+            // Solo auto-asignar categoría en altas nuevas o cuando aún no tiene una asignada
+            if (!id) {
+                const autoCategory = getCategoryByAge(edad);
+                setFormData(prev => ({ ...prev, categoria: autoCategory }));
+            }
         }
-    }, [formData.fechaNacimiento]);
+    }, [formData.fechaNacimiento, id]);
 
     const calcularEdad = (fechaNacimiento) => {
         const hoy = new Date();
@@ -249,6 +252,9 @@ const AtletasForm = () => {
                 becadoSdn: data.becadoSdn ?? data.BecadoSdn ?? false,
                 montoBeca: data.montoBeca ?? data.MontoBeca ?? 0,
                 presentoAptoMedico: data.presentoAptoMedico ?? data.PresentoAptoMedico ?? false,
+                fechaAptoMedico: (data.fechaAptoMedico ?? data.FechaAptoMedico)
+                    ? String(data.fechaAptoMedico ?? data.FechaAptoMedico).slice(0, 10)
+                    : '',
                 fechaVencimientoApto: (data.fechaVencimientoApto ?? data.FechaVencimientoApto)
                     ? String(data.fechaVencimientoApto ?? data.FechaVencimientoApto).slice(0, 10)
                     : '',
@@ -463,7 +469,7 @@ const AtletasForm = () => {
                 FechaVencimientoApto: formData.fechaVencimientoApto || null,
                 EstadoPago: parseInt(formData.estadoPago),
                 PerteneceSeleccion: formData.perteneceSeleccion,
-                FechaAptoMedico: null
+                FechaAptoMedico: formData.fechaAptoMedico || null
             });
 
             const getAtletaPayload = (participanteId) => getDatosDeportivos(participanteId);

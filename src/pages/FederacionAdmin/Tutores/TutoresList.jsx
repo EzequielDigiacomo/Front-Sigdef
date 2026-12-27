@@ -8,6 +8,7 @@ import DocumentUploadModal from '../../../components/common/DocumentUploadModal'
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
 import { Plus, Edit, Trash2, Search, UserCheck, Eye, UserPlus, FileText, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { useSort } from '../../../hooks/useSort';
+import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
 import Modal from '../../../components/common/Modal';
 import * as XLSX from 'xlsx';
 import { withFederationScope, getClubId } from '../../../utils/apiHelpers';
@@ -15,6 +16,7 @@ import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
 import PageHeader from '../../../components/common/PageHeader';
 import '../Atletas/Atletas.css';
+import AtletaDetailModal from '../Atletas/components/AtletaDetailModal';
 import './TutoresList.css';
 import { PARENTESCO_MAP } from '../../../utils/enums';
 
@@ -40,13 +42,6 @@ const TutoresList = () => {
         navigate(path, { state: { returnPath: location.pathname } });
     };
 
-    const handleEditAtleta = (id) => {
-        const path = isSuperAdminView
-            ? `/superadmin/federacion/${fedId}/atletas/editar/${id}`
-            : `/dashboard/atletas/editar/${id}`;
-        navigate(path, { state: { returnPath: location.pathname } });
-    };
-
     // Document Modals State
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [showViewerModal, setShowViewerModal] = useState(false);
@@ -60,6 +55,10 @@ const TutoresList = () => {
     // Tutor Details Modal State
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [selectedTutorForDetails, setSelectedTutorForDetails] = useState(null);
+
+    // Athlete Details Modal State (desde atletas representados)
+    const [showAtletaDetailsModal, setShowAtletaDetailsModal] = useState(false);
+    const [selectedAtletaForDetails, setSelectedAtletaForDetails] = useState(null);
 
     // Add Existing Person Modal State
     const [showAddExistingModal, setShowAddExistingModal] = useState(false);
@@ -348,7 +347,11 @@ const TutoresList = () => {
         );
     });
 
-    const { items: sortedTutores, requestSort, sortConfig } = useSort(tutoresFiltrados);
+    const { items: sortedTutores, requestSort, sortConfig } = useSort(
+        tutoresFiltrados,
+        { key: null, direction: 'asc' },
+        PERSON_NAME_SORT_ACCESSORS
+    );
 
     const exportTutorToExcel = (tutor) => {
         if (!tutor) return;
@@ -448,10 +451,16 @@ const TutoresList = () => {
                     <table className="data-table">
                         <thead>
                             <tr>
-                                <th className="sortable-header" onClick={() => requestSort('nombrePersona')}>
+                                <th className="sortable-header" onClick={() => requestSort('nombre')}>
                                     <div className="header-content">
-                                        Nombre Completo
-                                        {sortConfig.key === 'nombrePersona' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                        Nombre
+                                        {sortConfig.key === 'nombre' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
+                                    </div>
+                                </th>
+                                <th className="sortable-header" onClick={() => requestSort('apellido')}>
+                                    <div className="header-content">
+                                        Apellido
+                                        {sortConfig.key === 'apellido' ? (sortConfig.direction === 'asc' ? <ChevronUp size={14} /> : <ChevronDown size={14} />) : <ChevronsUpDown size={14} className="opacity-30" />}
                                     </div>
                                 </th>
                                 <th className="sortable-header" onClick={() => requestSort('documento')}>
@@ -473,8 +482,8 @@ const TutoresList = () => {
                                     </div>
                                 </th>
                                 <th>Atletas Representados</th>
-                                <th>Documentación</th>
-                                <th>Acciones</th>
+                                <th className="tutores-col-docs">Documentación</th>
+                                <th className="tutores-col-actions">Acciones</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -482,7 +491,8 @@ const TutoresList = () => {
                                 const atletasRepresentados = getAtletasRepresentados(tutor.idPersona);
                                 return (
                                     <tr key={tutor.idPersona} onClick={() => { setSelectedTutorForDetails(tutor); setShowDetailsModal(true); }} style={{ cursor: 'pointer' }} className="hover:bg-gray-50">
-                                        <td>{tutor.nombrePersona}</td>
+                                        <td>{getPersonNombre(tutor) || '-'}</td>
+                                        <td>{getPersonApellido(tutor) || '-'}</td>
                                         <td>{tutor.documento}</td>
                                         <td>{tutor.telefono}</td>
                                         <td>{tutor.email}</td>
@@ -499,13 +509,13 @@ const TutoresList = () => {
                                                 <span className="text-secondary">Sin atletas</span>
                                             )}
                                         </td>
-                                        <td>
-                                            <div className="flex items-center justify-center gap-2">
+                                        <td className="tutores-col-docs">
+                                            <div className="tutores-docs-actions">
                                                 <Button variant="ghost" size="sm" className="p-1 h-auto" title="Subir" onClick={(e) => { e.stopPropagation(); setSelectedTutorForDocs(tutor); loadDocuments(tutor.idPersona); setShowUploadModal(true); }}><Plus size={18} className="text-primary" /></Button>
                                                 <Button variant="ghost" size="sm" className="p-1 h-auto" title="Ver" onClick={(e) => { e.stopPropagation(); setSelectedTutorForDocs(tutor); setShowViewerModal(true); }}><Eye size={18} className="text-primary" /></Button>
                                             </div>
                                         </td>
-                                        <td>
+                                        <td className="tutores-col-actions">
                                             <div className="actions-cell" onClick={(e) => e.stopPropagation()}>
                                                 <Button variant="ghost" size="sm" onClick={() => { setSelectedTutorForLink(tutor); setShowLinkAthleteModal(true); }} title="Enlazar"><UserPlus size={18} /></Button>
                                                 <Button variant="ghost" size="sm" onClick={() => handleEditTutor(tutor.idPersona)}><Edit size={18} /></Button>
@@ -637,13 +647,15 @@ const TutoresList = () => {
                                                     className="tutor-atleta-card"
                                                     onClick={() => {
                                                         setShowDetailsModal(false);
-                                                        handleEditAtleta(atleta.idPersona);
+                                                        setSelectedAtletaForDetails(atleta);
+                                                        setShowAtletaDetailsModal(true);
                                                     }}
                                                     onKeyDown={(e) => {
                                                         if (e.key === 'Enter' || e.key === ' ') {
                                                             e.preventDefault();
                                                             setShowDetailsModal(false);
-                                                            handleEditAtleta(atleta.idPersona);
+                                                            setSelectedAtletaForDetails(atleta);
+                                                            setShowAtletaDetailsModal(true);
                                                         }
                                                     }}
                                                 >
@@ -670,6 +682,22 @@ const TutoresList = () => {
                     </div>
                 </Modal>
             )}
+
+            {/* Athlete Details Modal (abierto desde Atletas Representados) */}
+            <AtletaDetailModal
+                isOpen={showAtletaDetailsModal}
+                onClose={() => {
+                    setShowAtletaDetailsModal(false);
+                    setSelectedAtletaForDetails(null);
+                    if (selectedTutorForDetails) {
+                        setShowDetailsModal(true);
+                    }
+                }}
+                athlete={selectedAtletaForDetails}
+                onRefresh={loadTutores}
+                returnPath={location.pathname}
+            />
+
             {/* Add Existing Person Modal */}
             {showAddExistingModal && (
                 <Modal

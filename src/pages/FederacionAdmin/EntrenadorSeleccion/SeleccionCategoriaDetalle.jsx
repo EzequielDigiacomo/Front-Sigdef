@@ -15,6 +15,8 @@ import DocumentUploadModal from '../../../components/common/DocumentUploadModal'
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import AtletaDetailModal from '../Atletas/components/AtletaDetailModal';
+import { calcEdad } from '../../../components/common/TutorStatusCell';
+import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import EntrenadorDetailModal from '../Entrenadores/components/EntrenadorDetailModal';
 import useFederacionConfig from '../../../hooks/useFederacionConfig';
 import './SeleccionCategoriaDetalle.css';
@@ -123,10 +125,23 @@ const SeleccionCategoriaDetalle = () => {
                 const nombreFromPersona = persona.nombre || persona.Nombre
                     ? `${persona.nombre || persona.Nombre} ${persona.apellido || persona.Apellido || ''}`.trim()
                     : '';
+                const fechaNacimiento =
+                    athlete.fechaNacimiento ||
+                    athlete.FechaNacimiento ||
+                    persona.fechaNacimiento ||
+                    persona.FechaNacimiento ||
+                    null;
+                const edadRaw = athlete.edad ?? athlete.Edad;
+                const edad =
+                    edadRaw != null && Number(edadRaw) >= 0 && Number(edadRaw) <= 120
+                        ? Number(edadRaw)
+                        : calcEdad(fechaNacimiento);
 
                 return {
                     ...athlete,
                     idPersona: idReal,
+                    fechaNacimiento,
+                    edad,
                     documento:
                         athlete.documento ||
                         athlete.Documento ||
@@ -298,9 +313,16 @@ const SeleccionCategoriaDetalle = () => {
 
     const columns = [
         {
-            label: 'Nombre y Apellido',
-            key: 'nombrePersona',
-            render: (value, row) => <span className="font-medium text-primary">{row.nombrePersona}</span>
+            label: 'Nombre',
+            key: 'nombre',
+            sortValue: (row) => getPersonNombre(row),
+            render: (_value, row) => <span className="font-medium text-primary">{getPersonNombre(row) || '-'}</span>
+        },
+        {
+            label: 'Apellido',
+            key: 'apellido',
+            sortValue: (row) => getPersonApellido(row),
+            render: (_value, row) => <span className="font-medium text-primary">{getPersonApellido(row) || '-'}</span>
         },
         { label: 'Documento', key: 'documento' },
         { label: 'Club', key: 'nombreClub', render: (val) => val || 'Sin Club' },

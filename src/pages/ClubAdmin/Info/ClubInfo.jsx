@@ -363,7 +363,7 @@ const ClubInfo = () => {
                 </div>
                 <div className={`mi-club-status ${afiliacionAlDia ? 'ok' : 'pending'}`}>
                     {afiliacionAlDia ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-                    <div>
+                    <div className="mi-club-status-text">
                         <strong>{afiliacionAlDia ? 'Afiliación activa' : 'Membresía pendiente'}</strong>
                         <span>
                             {afiliacionAlDia
@@ -371,6 +371,20 @@ const ClubInfo = () => {
                                 : 'Regularizar cuota anual'}
                         </span>
                     </div>
+                    {!afiliacionAlDia && (
+                        <button
+                            type="button"
+                            className="mi-club-pay-btn"
+                            onClick={() =>
+                                navigate('/club/pagos?concepto=afiliacion', {
+                                    state: { preselectAfiliacion: true },
+                                })
+                            }
+                        >
+                            Pagar ahora
+                            <ChevronRight size={14} />
+                        </button>
+                    )}
                 </div>
             </header>
 
