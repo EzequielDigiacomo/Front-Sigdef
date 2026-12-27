@@ -84,6 +84,7 @@ const DelegadoAtletaFields = ({
     atletaInactivo = false,
     onOpenAtleta = null,
     roleLabel = 'delegado',
+    allowEstadoPagoEdit = true,
 }) => {
     const { labelBecado1, labelBecado2 } = useFederacionConfig(fedId);
     const handleInput = (e) => {
@@ -170,21 +171,23 @@ const DelegadoAtletaFields = ({
                         <FieldError message={fieldErrors.categoria} />
                     </div>
 
-                    <div className="form-group">
-                        <label>Estado de Pago (Matrícula)</label>
-                        <select
-                            name="estadoPago"
-                            value={atletaData.estadoPago}
-                            onChange={handleInput}
-                            className={`form-input ${fieldErrors.estadoPago ? 'error' : ''}`}
-                        >
-                            <option value="0">Adeudado (Pendiente)</option>
-                            <option value="1">Abonado (Pagado)</option>
-                            <option value="2">Vencido</option>
-                            <option value="3">Parcial</option>
-                        </select>
-                        <FieldError message={fieldErrors.estadoPago} />
-                    </div>
+                    {allowEstadoPagoEdit && (
+                        <div className="form-group">
+                            <label>Estado de Pago (Matrícula)</label>
+                            <select
+                                name="estadoPago"
+                                value={atletaData.estadoPago}
+                                onChange={handleInput}
+                                className={`form-input ${fieldErrors.estadoPago ? 'error' : ''}`}
+                            >
+                                <option value="0">Adeudado (Pendiente)</option>
+                                <option value="1">Abonado (Pagado)</option>
+                                <option value="2">Vencido</option>
+                                <option value="3">Parcial</option>
+                            </select>
+                            <FieldError message={fieldErrors.estadoPago} />
+                        </div>
+                    )}
 
                     <div className="form-group checkbox-group">
                         <input

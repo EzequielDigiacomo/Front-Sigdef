@@ -575,6 +575,7 @@ const ClubDelegadosForm = () => {
                                     : null
                             }
                             roleLabel="delegado"
+                            allowEstadoPagoEdit={false}
                         />
                     </div>
 

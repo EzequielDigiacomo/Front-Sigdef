@@ -779,6 +779,7 @@ const ClubTutoresForm = () => {
                                     : null
                             }
                             roleLabel="tutor"
+                            allowEstadoPagoEdit={false}
                         />
                     </div>
 

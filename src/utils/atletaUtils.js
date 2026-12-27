@@ -22,6 +22,7 @@ export const buildAtletaUpdatePayload = (atleta, overrides = {}) => {
         montoBeca: atleta?.montoBeca ?? atleta?.MontoBeca ?? 0,
         presentoAptoMedico: atleta?.presentoAptoMedico ?? atleta?.PresentoAptoMedico ?? false,
         fechaAptoMedico: atleta?.fechaAptoMedico ?? atleta?.FechaAptoMedico ?? null,
+        fechaVencimientoApto: atleta?.fechaVencimientoApto ?? atleta?.FechaVencimientoApto ?? null,
         fechaCreacion: atleta?.fechaCreacion ?? atleta?.FechaCreacion ?? new Date().toISOString(),
         ...overrides,
     };

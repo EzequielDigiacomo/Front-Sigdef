@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { api } from '../../../services/api';
 import { useNavigate } from 'react-router-dom';
-import { Users, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, Award, Eye, FileText, CheckCircle2, RotateCcw, UserMinus, UserX } from 'lucide-react';
+import { Users, Plus, Search, Edit, Trash2, Phone, Mail, MapPin, User, Award, Eye, FileText, UserMinus, UserX } from 'lucide-react';
 import Button from '../../../components/common/Button';
 import Card from '../../../components/common/Card';
 import FormField from '../../../components/forms/FormField';
@@ -17,7 +17,7 @@ import DocumentUploadModal from '../../../components/common/DocumentUploadModal'
 import DocumentViewerModal from '../../../components/common/DocumentViewerModal';
 import { getEstadoPagoLabel, getEstadoPagoColor, getCategoriaLabel, PARENTESCO_MAP, getEstadoFichajeLabel, getEstadoFichajeColor, getEstadoAptoLabel, getEstadoAptoColor } from '../../../utils/enums';
 import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatusCell';
-import { buildAtletaUpdatePayload, getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
+import { getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
 import notify from '../../../services/notify';
@@ -25,7 +25,6 @@ import './ClubAtletas.css';
 
 const PAGE_SIZE = 10;
 
-const ESTADO_PAGO_PAGADO = 1;
 const ESTADO_PAGO_PENDIENTE = 0;
 
 /** Misma fuente que SportTrack / admin: nombre de catálogo; fallback al enum. */
@@ -69,7 +68,6 @@ const ClubAtletas = () => {
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [showViewerModal, setShowViewerModal] = useState(false);
     const [selectedAtletaForDocs, setSelectedAtletaForDocs] = useState(null);
-    const [updatingPagoId, setUpdatingPagoId] = useState(null);
 
     // States for "Assign Existing Tutor"
     const [showSelectTutorModal, setShowSelectTutorModal] = useState(false);
@@ -293,107 +291,14 @@ const ClubAtletas = () => {
         });
     };
 
-    const handleToggleEstadoPago = async (atleta, e) => {
-        e?.stopPropagation?.();
-        const id = atleta.idPersona ?? atleta.participanteId;
-        if (!id) return;
-
-        const current = atleta.estadoPago ?? atleta.EstadoPago ?? ESTADO_PAGO_PENDIENTE;
-        const nextStatus = current === ESTADO_PAGO_PAGADO ? ESTADO_PAGO_PENDIENTE : ESTADO_PAGO_PAGADO;
-
-        setUpdatingPagoId(id);
-        try {
-            await api.put(`/Atleta/${id}`, buildAtletaUpdatePayload(atleta, { estadoPago: nextStatus }));
-            setAtletas((prev) =>
-                prev.map((a) =>
-                    String(a.idPersona) === String(id) ? { ...a, estadoPago: nextStatus } : a
-                )
-            );
-            if (atletaDetails && String(atletaDetails.idPersona) === String(id)) {
-                setAtletaDetails((prev) => ({ ...prev, estadoPago: nextStatus }));
-            }
-            if (selectedAtleta && String(selectedAtleta.idPersona) === String(id)) {
-                setSelectedAtleta((prev) => ({ ...prev, estadoPago: nextStatus }));
-            }
-        } catch (error) {
-            console.error('Error actualizando estado de pago:', error);
-            setFeedbackModal({
-                isOpen: true,
-                title: 'Error',
-                message: error.message || 'No se pudo actualizar el estado de pago.',
-                type: 'danger',
-                showCancel: false,
-            });
-        } finally {
-            setUpdatingPagoId(null);
-        }
-    };
-
     const renderEstadoPagoCell = (atleta) => {
-        const estado = atleta.estadoPago ?? ESTADO_PAGO_PENDIENTE;
-        const isPagado = estado === ESTADO_PAGO_PAGADO;
-        const id = atleta.idPersona;
-        const busy = updatingPagoId === id;
+        const estado = atleta.estadoPago ?? atleta.EstadoPago ?? ESTADO_PAGO_PENDIENTE;
 
         return (
-            <div className="estado-pago-cell" onClick={(e) => e.stopPropagation()}>
-                <span className={`badge badge-${getEstadoPagoColor(estado)}`}>
-                    {getEstadoPagoLabel(estado)}
-                </span>
-                <button
-                    type="button"
-                    className={`estado-pago-toggle ${isPagado ? 'is-pagado' : 'is-pendiente'}`}
-                    title={isPagado ? 'Marcar como pendiente' : 'Marcar como pagado'}
-                    disabled={busy}
-                    onClick={(e) => handleToggleEstadoPago(atleta, e)}
-                >
-                    {busy ? '…' : isPagado ? <RotateCcw size={12} /> : <CheckCircle2 size={12} />}
-                </button>
-            </div>
+            <span className={`badge badge-${getEstadoPagoColor(estado)}`}>
+                {getEstadoPagoLabel(estado)}
+            </span>
         );
-    };
-
-    const handleBulkUpdate = async () => {
-        const clubId = getClubId(user);
-        if (!clubId) return;
-
-        setFeedbackModal({
-            isOpen: true,
-            title: 'Confirmar Actualización',
-            message: '¿Estás seguro de marcar a TODOS los atletas de tu club como PAGADO?',
-            type: 'info',
-            confirmText: 'Sí, Actualizar',
-            onConfirm: async () => {
-                setFeedbackModal(prev => ({ ...prev, isOpen: false }));
-                setLoading(true);
-                try {
-                    for (const atleta of atletas) {
-                        if (atleta.estadoPago !== ESTADO_PAGO_PAGADO) {
-                            await api.put(`/Atleta/${atleta.idPersona}`, buildAtletaUpdatePayload(atleta, { estadoPago: ESTADO_PAGO_PAGADO }));
-                        }
-                    }
-                    setFeedbackModal({
-                        isOpen: true,
-                        title: 'Éxito',
-                        message: 'Se han actualizado los estados de pago correctamente.',
-                        type: 'success',
-                        showCancel: false
-                    });
-                    fetchAtletas(clubId);
-                } catch (error) {
-                    console.error('Error en actualización masiva:', error);
-                    setFeedbackModal({
-                        isOpen: true,
-                        title: 'Error',
-                        message: 'No se pudieron actualizar algunos atletas.',
-                        type: 'danger',
-                        showCancel: false
-                    });
-                } finally {
-                    setLoading(false);
-                }
-            }
-        });
     };
 
     const handleDeleteClick = (atleta) => {
@@ -659,9 +564,6 @@ const ClubAtletas = () => {
                     <h1 className="text-gradient">Atletas</h1>
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
-                    <Button variant="secondary" onClick={handleBulkUpdate} disabled={loading}>
-                        Marcar Pagados
-                    </Button>
                     <Button variant="primary" icon={Plus} onClick={() => navigate('/club/atletas/nuevo')}>
                         {isNative ? 'Nuevo' : 'Agregar Atleta'}
                     </Button>

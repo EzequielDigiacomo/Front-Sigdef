@@ -54,7 +54,28 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
         if (isOpen && athlete) {
             setLocalAthlete(athlete);
             let cancelled = false;
-            const pid = athlete.idPersona ?? athlete.participanteId;
+            const pid = getParticipanteId(athlete);
+
+            // Hidratar con el detalle completo (AtletaListDto de /Atleta/paged no incluye idClub, becas ni fechaAptoMedico)
+            if (pid != null) {
+                api.get(`/Atleta/${pid}`, { silentErrors: true, skipAudit: true })
+                    .then((detail) => {
+                        if (cancelled || !detail) return;
+                        setLocalAthlete((prev) => ({
+                            ...(prev || athlete),
+                            idClub: detail.idClub ?? detail.IdClub ?? detail.club?.idClub ?? prev?.idClub ?? null,
+                            club: detail.club ?? detail.Club ?? prev?.club ?? null,
+                            becadoEnard: detail.becadoEnard ?? detail.BecadoEnard ?? prev?.becadoEnard ?? false,
+                            becadoSdn: detail.becadoSdn ?? detail.BecadoSdn ?? prev?.becadoSdn ?? false,
+                            montoBeca: detail.montoBeca ?? detail.MontoBeca ?? prev?.montoBeca ?? 0,
+                            presentoAptoMedico: detail.presentoAptoMedico ?? detail.PresentoAptoMedico ?? prev?.presentoAptoMedico ?? false,
+                            fechaAptoMedico: detail.fechaAptoMedico ?? detail.FechaAptoMedico ?? prev?.fechaAptoMedico ?? null,
+                            fechaVencimientoApto: detail.fechaVencimientoApto ?? detail.FechaVencimientoApto ?? prev?.fechaVencimientoApto ?? null,
+                        }));
+                    })
+                    .catch(() => {});
+            }
+
             resolveAtletaSecondaryRoles(api, {
                 id: pid,
                 documento: athlete.documento ?? athlete.Documento ?? athlete.dni,
@@ -148,12 +169,16 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
             throw new Error('No se pudo identificar al atleta.');
         }
 
-        const updatedPayload = buildAtletaUpdatePayload(base, overrides);
         setSavingField(fieldKey);
         try {
+            // Siempre obtener el AtletaDetailDto fresco del servidor antes del PUT
+            // para no pisar idClub, becas ni apto médico con valores faltantes de la lista paginada.
+            const freshAtleta = await api.get(`/Atleta/${participanteId}`);
+            const updatedPayload = buildAtletaUpdatePayload(freshAtleta || base, overrides);
             await api.put(`/Atleta/${participanteId}`, updatedPayload);
             setLocalAthlete((prev) => ({
                 ...(prev || athlete),
+                idClub: updatedPayload.idClub,
                 ...overrides,
                 categoriaNombre: Object.prototype.hasOwnProperty.call(overrides, 'categoria')
                     ? (overrides.categoria != null ? getCategoriaLabel(overrides.categoria) : null)

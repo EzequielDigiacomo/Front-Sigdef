@@ -16,8 +16,8 @@ import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatu
 import './Atletas.css';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import AtletaDetailModal from './components/AtletaDetailModal';
+import ExportAtletasModal from './components/ExportAtletasModal';
 import { buildAtletaUpdatePayload, getParticipanteId } from '../../../utils/atletaUtils';
-import * as XLSX from 'xlsx';
 import { useDevice } from '../../../hooks/useDevice';
 import MobileCard from '../../../components/common/MobileCard';
 import PageHeader from '../../../components/common/PageHeader';
@@ -122,6 +122,7 @@ const AtletasList = () => {
     const [loading, setLoading] = useState(true);
     const [selectedAtleta, setSelectedAtleta] = useState(null);
     const [showModal, setShowModal] = useState(false);
+    const [showExportModal, setShowExportModal] = useState(false);
     
     // Sort logic
     const { items: sortedAtletas, requestSort, sortConfig } = useSort(atletas);
@@ -371,30 +372,6 @@ const AtletasList = () => {
         setSelectedAtleta(null);
     };
 
-    const exportToExcel = async () => {
-        try {
-            const response = await api.get(withFederationScope('/Atleta/paged?pageNumber=1&pageSize=5000', fedId));
-            const dataToExport = (response.data || []).map(atleta => ({
-                'Nombre Completo': atleta.nombrePersona,
-                'DNI': atleta.documento,
-                'Edad': atleta.edad,
-                'Club': atleta.nombreClub,
-                'Categoría': formatCategoria(atleta),
-                'Fecha Alta': atleta.fechaCreacion ? new Date(atleta.fechaCreacion).toLocaleDateString('es-AR') : '-',
-                'Tutor': atleta.tutorInfo ? `${atleta.tutorInfo.nombre} ${atleta.tutorInfo.apellido}` : '-',
-                'Selección': atleta.perteneceSeleccion ? 'Sí' : 'No',
-                'Estado Pago': getEstadoPagoLabel(atleta.estadoPago)
-            }));
-
-            const ws = XLSX.utils.json_to_sheet(dataToExport);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Atletas");
-            XLSX.writeFile(wb, "Atletas_SIGDEF.xlsx");
-        } catch (e) {
-            console.error("Error exportando a excel:", e);
-        }
-    };
-
     const currentAtletas = atletas;
 
     const handlePageChange = (pageNumber) => {
@@ -430,7 +407,7 @@ const AtletasList = () => {
                             </Button>
                         )}
                         {!isMobileView && (
-                            <Button variant="secondary" onClick={exportToExcel}>
+                            <Button variant="secondary" onClick={() => setShowExportModal(true)}>
                                 <FileText size={20} /> Exportar Excel
                             </Button>
                         )}
@@ -813,6 +790,14 @@ const AtletasList = () => {
                 athlete={selectedAtleta}
                 onRefresh={loadAtletas}
                 returnPath={fedId ? `/superadmin/federacion/${fedId}/atletas` : '/dashboard/atletas'}
+            />
+
+            <ExportAtletasModal
+                isOpen={showExportModal}
+                onClose={() => setShowExportModal(false)}
+                fedId={fedId}
+                clubs={clubs}
+                initialIncludeBaja={showDadosDeBaja}
             />
 
             {/* Document Upload Modal */}

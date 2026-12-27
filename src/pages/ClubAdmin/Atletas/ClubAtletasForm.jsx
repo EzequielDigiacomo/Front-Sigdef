@@ -7,7 +7,7 @@ import Card from '../../../components/common/Card';
 import Button from '../../../components/common/Button';
 import ConfirmationModal from '../../../components/common/ConfirmationModal';
 import { ArrowLeft, Save, CheckCircle, XCircle, Loader2, AlertCircle, UserX } from 'lucide-react';
-import { CATEGORIA_MAP, PARENTESCO_MAP } from '../../../utils/enums';
+import { CATEGORIA_MAP, PARENTESCO_MAP, getEstadoPagoLabel, getEstadoPagoColor } from '../../../utils/enums';
 import { getCategoryByAge } from '../../../utils/categoryConfig';
 import { validateRequiredFields, mapApiFieldErrorsWithTutor } from '../../../utils/formFieldErrors';
 import useFormFieldErrors from '../../../hooks/useFormFieldErrors';
@@ -771,15 +771,19 @@ const ClubAtletasForm = () => {
                             <input type="checkbox" name="perteneceSeleccion" checked={formData.perteneceSeleccion} onChange={handleChange} id="seleccion" />
                             <label htmlFor="seleccion">Pertenece a Selección</label>
                         </div>
-                        <div className="form-group">
-                            <label>Estado de Pago (Matrícula)</label>
-                            <select name="estadoPago" value={formData.estadoPago} onChange={handleChange} className="form-input">
-                                <option value="0">Adeudado (Pendiente)</option>
-                                <option value="1">Abonado (Pagado)</option>
-                                <option value="2">Vencido</option>
-                                <option value="3">Parcial</option>
-                            </select>
-                        </div>
+                        {id && (
+                            <div className="form-group">
+                                <label>Estado de Pago (Matrícula)</label>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', padding: '0.35rem 0' }}>
+                                    <span className={`badge badge-${getEstadoPagoColor(formData.estadoPago)}`}>
+                                        {getEstadoPagoLabel(formData.estadoPago)}
+                                    </span>
+                                    <small style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>
+                                        Gestionado por la Federación a través de la sección Pagos.
+                                    </small>
+                                </div>
+                            </div>
+                        )}
 
                         <h3 className="form-section-title">Becas</h3>
                         <div className="form-group checkbox-group">

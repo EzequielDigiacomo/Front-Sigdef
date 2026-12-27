@@ -1,0 +1,412 @@
+.export-modal-body {
+    display: flex;
+    flex-direction: column;
+    gap: 1.15rem;
+    padding: 1.25rem 1.5rem;
+    color: var(--text-primary);
+}
+
+.export-summary-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding: 0.85rem 1.1rem;
+    border-radius: 12px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--surface-border);
+}
+
+.export-summary-count {
+    display: flex;
+    align-items: baseline;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+}
+
+.export-summary-number {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--primary);
+    line-height: 1;
+}
+
+.export-summary-text {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+}
+
+.export-summary-pills {
+    display: flex;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.export-active-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 0.25rem 0.65rem;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.14);
+    color: var(--primary);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.export-active-pill.neutral {
+    background: var(--surface-card);
+    color: var(--text-secondary);
+    border-color: var(--surface-border);
+}
+
+.export-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+}
+
+.export-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding: 0.95rem 1rem;
+    border-radius: 12px;
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    min-width: 0;
+}
+
+.export-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.export-section-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin: 0;
+}
+
+.export-section-badge {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.12rem 0.5rem;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.15);
+    color: var(--primary);
+}
+
+.export-section-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.export-link-btn {
+    background: transparent;
+    border: 1px solid var(--surface-border);
+    color: var(--text-secondary);
+    font-size: 0.74rem;
+    font-weight: 500;
+    padding: 0.22rem 0.55rem;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.export-link-btn:hover:not(:disabled) {
+    color: var(--primary);
+    border-color: var(--primary);
+    background: rgba(59, 130, 246, 0.08);
+}
+
+.export-link-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.export-search-input-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.export-search-icon {
+    position: absolute;
+    left: 0.7rem;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
+.export-search-input {
+    width: 100%;
+    padding: 0.48rem 0.75rem 0.48rem 2.1rem;
+    font-size: 0.84rem;
+    border-radius: 8px;
+    border: 1px solid var(--surface-border);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    outline: none;
+    transition: border-color 0.2s ease;
+}
+
+.export-search-input:focus {
+    border-color: var(--primary);
+}
+
+.export-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    max-height: 210px;
+    overflow-y: auto;
+    padding: 0.15rem 0.15rem 0.25rem;
+}
+
+.export-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.36rem 0.7rem;
+    border-radius: 999px;
+    border: 1px solid var(--surface-border);
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.81rem;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    transition: all 0.15s ease;
+}
+
+.export-chip:hover {
+    border-color: var(--primary);
+    background: var(--surface-card-hover);
+}
+
+.export-chip.selected {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #ffffff;
+}
+
+.export-chip-count {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.05rem 0.42rem;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2);
+    color: var(--text-secondary);
+}
+
+.export-chip.selected .export-chip-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.export-club-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.32rem;
+    max-height: 170px;
+    overflow-y: auto;
+    padding-right: 0.2rem;
+}
+
+.export-club-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.42rem 0.65rem;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.83rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.export-club-item:hover {
+    border-color: var(--surface-border-hover);
+    background: var(--surface-card-hover);
+}
+
+.export-club-item.selected {
+    border-color: var(--primary);
+    background: rgba(59, 130, 246, 0.14);
+}
+
+.export-club-item-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.export-club-item-left input[type='checkbox'] {
+    accent-color: var(--primary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.export-club-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+}
+
+.export-club-count {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    padding: 0.08rem 0.45rem;
+    border-radius: 999px;
+    background: var(--surface-card);
+    border: 1px solid var(--surface-border);
+    flex-shrink: 0;
+}
+
+.export-extra-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.export-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.export-field label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.export-field select.form-input {
+    padding: 0.45rem 2rem 0.45rem 0.7rem;
+    min-height: 2.3rem;
+    font-size: 0.85rem;
+}
+
+.export-options-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    align-items: center;
+    padding-top: 0.25rem;
+}
+
+.export-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.84rem;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+}
+
+.export-checkbox-label input[type='checkbox'] {
+    accent-color: var(--primary);
+    cursor: pointer;
+}
+
+.export-sheet-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.export-sheet-mode-btn {
+    flex: 1 1 160px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 9px;
+    border: 1px solid var(--surface-border);
+    background: var(--surface-subtle);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.export-sheet-mode-btn:hover {
+    border-color: var(--primary);
+}
+
+.export-sheet-mode-btn.active {
+    background: rgba(59, 130, 246, 0.15);
+    border-color: var(--primary);
+    color: var(--primary);
+    font-weight: 600;
+}
+
+.export-empty-hint {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    text-align: center;
+    padding: 1rem 0.5rem;
+}
+
+.export-modal-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.export-modal-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    margin-left: auto;
+}
+
+.export-loading-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+@media (max-width: 768px) {
+    .export-modal-body {
+        padding: 1rem;
+    }
+
+    .export-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .export-extra-filters {
+        grid-template-columns: 1fr;
+    }
+}
