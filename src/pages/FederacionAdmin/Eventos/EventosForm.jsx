@@ -103,7 +103,8 @@ const EventosForm = () => {
         ciudad: '',
         provincia: '',
         distancias: [],
-        precioBase: 0,
+        precioBase: '',
+        fechaLimitePago: '',
         cupoMaximo: 100,
         tieneCronometraje: true,
         requiereCertificadoMedico: false,
@@ -145,6 +146,7 @@ const EventosForm = () => {
                 fechaFin: data.fechaFin ? data.fechaFin.split('T')[0] : '',
                 fechaInicioInscripciones: data.fechaInicioInscripciones ? data.fechaInicioInscripciones.split('T')[0] : '',
                 fechaFinInscripciones: data.fechaFinInscripciones ? data.fechaFinInscripciones.split('T')[0] : '',
+                fechaLimitePago: data.fechaLimitePago ? data.fechaLimitePago.split('T')[0] : '',
             });
         } catch (error) {
             console.error('Error cargando evento:', error);
@@ -203,6 +205,9 @@ const EventosForm = () => {
                 fechaFin: new Date(formData.fechaFin).toISOString(),
                 fechaInicioInscripciones: formData.fechaInicioInscripciones ? new Date(formData.fechaInicioInscripciones).toISOString() : null,
                 fechaFinInscripciones: formData.fechaFinInscripciones ? new Date(formData.fechaFinInscripciones).toISOString() : null,
+                precioBase: Number(formData.precioBase),
+                fechaLimitePago: formData.fechaLimitePago ? String(formData.fechaLimitePago).substring(0, 10) : null,
+                actualizarFechaLimitePago: true,
             };
 
             // Remove helper property only used in form
@@ -304,8 +309,32 @@ const EventosForm = () => {
 
                         { }
                         <div className="form-group">
-                            <label>Precio Base</label>
-                            <input type="number" name="precioBase" value={formData.precioBase} onChange={handleChange} className="form-input" min="0" max="100000" />
+                            <label htmlFor="sigdef-precio-base">Costo de inscripción por atleta ($) *</label>
+                            <input id="sigdef-precio-base" type="number" name="precioBase" value={formData.precioBase ?? ''} onChange={handleChange} className="form-input" min="0" max="100000000" step="0.01" required />
+                            <small style={{ display: 'block', color: 'var(--text-secondary)', marginTop: 4 }}>Cobro único por atleta y evento. Ingresá 0 si es gratuito.</small>
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="sigdef-fecha-limite-pago">Fecha límite de pago</label>
+                            <input
+                                id="sigdef-fecha-limite-pago"
+                                type="date"
+                                name="fechaLimitePago"
+                                value={formData.fechaLimitePago ? String(formData.fechaLimitePago).substring(0, 10) : (formData.fechaFin || '')}
+                                onChange={handleChange}
+                                className="form-input"
+                            />
+                            <small style={{ display: 'block', color: 'var(--text-secondary)', marginTop: 4 }}>
+                                {formData.fechaLimitePago ? 'Fecha personalizada para abonar la inscripción.' : 'Por defecto, hasta el último día del evento.'}
+                            </small>
+                            {formData.fechaLimitePago && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData(prev => ({ ...prev, fechaLimitePago: '' }))}
+                                    style={{ background: 'none', border: 0, padding: '4px 0 0', color: 'var(--text-accent, #60a5fa)', cursor: 'pointer', textDecoration: 'underline' }}
+                                >
+                                    Usar último día del evento
+                                </button>
+                            )}
                         </div>
                         <div className="form-group">
                             <label>Cupo Máximo</label>

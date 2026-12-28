@@ -1273,3 +1273,15 @@
         justify-content: center;
     }
 }
+
+.pagos-eventos-abonados {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+.pagos-eventos-abonados summary {
+    cursor: pointer;
+    color: #10b981;
+}
+.pagos-eventos-abonados div {
+    margin-top: 0.2rem;
+}

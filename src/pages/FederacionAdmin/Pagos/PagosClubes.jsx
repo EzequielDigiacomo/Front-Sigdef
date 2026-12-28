@@ -24,6 +24,7 @@ import {
     ChevronUp,
     ChevronDown,
     ChevronsUpDown,
+    Calendar,
 } from 'lucide-react';
 import { useSort } from '../../../hooks/useSort';
 import { getPersonNombre, getPersonApellido, PERSON_NAME_SORT_ACCESSORS } from '../../../utils/personName';
@@ -43,6 +44,9 @@ import { useDevice } from '../../../hooks/useDevice';
 import PageHeader from '../../../components/common/PageHeader';
 import RegistrarPagoModal from './RegistrarPagoModal';
 import { formatDia } from '../../../utils/vigencia';
+import CobrosEventoService from '../../../services/cobrosEventoService';
+import PagosEventos, { DeudasEventosAtleta } from '../../../components/common/PagosEventos';
+import { agruparCobrosPorAtleta, esDeudaEvento, formatMontoEvento } from '../../../components/common/pagosEventosUtils';
 import './PagosClubes.css';
 
 const ESTADO_PAGO_PAGADO = 1;
@@ -198,6 +202,9 @@ const PagosClubes = () => {
     const [atletas, setAtletas] = useState([]);
     const [recibos, setRecibos] = useState([]);
     const [avisos, setAvisos] = useState([]);
+    const [cobrosEvento, setCobrosEvento] = useState({ cobros: [], eventos: [] });
+    const [errorCobrosEvento, setErrorCobrosEvento] = useState('');
+    const [eventoCobroInicial, setEventoCobroInicial] = useState(null);
     const [avisoFilter, setAvisoFilter] = useState('pendientes');
     const [reviewingAviso, setReviewingAviso] = useState(null);
     const [rejectAvisoModal, setRejectAvisoModal] = useState(null);
@@ -281,6 +288,17 @@ const PagosClubes = () => {
         }
     }, [fedId]);
 
+    const loadCobrosEvento = useCallback(async () => {
+        try {
+            const data = await CobrosEventoService.get(fedId);
+            setCobrosEvento(data);
+            setErrorCobrosEvento('');
+        } catch (err) {
+            console.error('Error cargando pagos de eventos:', err);
+            setErrorCobrosEvento('No se pudieron cargar los pagos de eventos.');
+        }
+    }, [fedId]);
+
     const loadFederacion = useCallback(async () => {
         const targetFedId = fedId || user?.idFederacion || null;
         try {
@@ -302,8 +320,8 @@ const PagosClubes = () => {
     }, [fedId, user?.idFederacion]);
 
     const loadAll = useCallback(async () => {
-        await Promise.all([loadClubes(), loadAtletas(), loadHistorial(), loadAvisos(), loadFederacion()]);
-    }, [loadClubes, loadAtletas, loadHistorial, loadAvisos, loadFederacion]);
+        await Promise.all([loadClubes(), loadAtletas(), loadHistorial(), loadAvisos(), loadFederacion(), loadCobrosEvento()]);
+    }, [loadClubes, loadAtletas, loadHistorial, loadAvisos, loadFederacion, loadCobrosEvento]);
 
     useEffect(() => {
         let cancelled = false;
@@ -483,6 +501,7 @@ const PagosClubes = () => {
             add(c.id, c.nombre);
         });
         avisos.forEach((a) => add(getClubId(a), pick(a, 'clubNombre', 'ClubNombre')));
+        cobrosEvento.cobros.forEach((c) => add(c.idClub, c.clubNombre));
         return Array.from(options.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     })();
 
@@ -499,6 +518,10 @@ const PagosClubes = () => {
         matchesSearch(searchTerm, club.nombre, club.siglas)
     );
 
+    const cobrosPorAtleta = agruparCobrosPorAtleta(cobrosEvento.cobros);
+    const getCobrosAtleta = (atleta) => cobrosPorAtleta.get(String(atleta.participanteId)) || [];
+    const atletaTieneDeuda = (atleta) => !atleta.alDia || getCobrosAtleta(atleta).some(esDeudaEvento);
+
     const filteredAtletas = atletasDelFiltro.filter((atleta) => {
         const matchesText = matchesSearch(
             searchTerm,
@@ -507,8 +530,8 @@ const PagosClubes = () => {
             atleta.nombreClub
         );
         if (!matchesText) return false;
-        if (atletaFilter === 'deudores') return !atleta.alDia;
-        if (atletaFilter === 'alDia') return atleta.alDia;
+        if (atletaFilter === 'deudores') return atletaTieneDeuda(atleta);
+        if (atletaFilter === 'alDia') return !atletaTieneDeuda(atleta);
         return true;
     });
 
@@ -528,6 +551,9 @@ const PagosClubes = () => {
         if (reciboTipoFilter === 'atletas' && recibo.tipoPago !== 'AtletaAfiliacion') {
             return false;
         }
+        if (reciboTipoFilter === 'eventos' && recibo.tipoPago !== 'InscripcionEvento') {
+            return false;
+        }
         if (reciboTipoFilter === 'clubes' && recibo.tipoPago !== 'ClubAfiliacion') {
             return false;
         }
@@ -543,6 +569,7 @@ const PagosClubes = () => {
             recibo.referencia,
             recibo.notas,
             recibo.registradoPor,
+            recibo.eventoNombre,
             tipoPagoLabel(recibo.tipoPago)
         );
     });
@@ -588,9 +615,12 @@ const PagosClubes = () => {
             isOpen: true,
             ids: uniqueIds,
             message:
-                uniqueIds.length === 1
+                (uniqueIds.length === 1
                     ? '¿Eliminar este recibo? Esta acción no se puede deshacer.'
-                    : `¿Eliminar ${uniqueIds.length} recibos seleccionados? Esta acción no se puede deshacer.`,
+                    : `¿Eliminar ${uniqueIds.length} recibos seleccionados? Esta acción no se puede deshacer.`) +
+                (recibos.some((r) => uniqueIds.includes(r.id) && r.tipoPago === 'InscripcionEvento')
+                    ? ' Los cobros de eventos asociados volverán a quedar pendientes.'
+                    : ''),
         });
     };
 
@@ -605,7 +635,7 @@ const PagosClubes = () => {
             }
             setSelectedReciboIds((prev) => prev.filter((id) => !ids.includes(id)));
             setConfirmDelete({ isOpen: false, ids: [], message: '' });
-            await loadHistorial();
+            await Promise.all([loadHistorial(), loadCobrosEvento()]);
             showAlert(
                 'success',
                 ids.length === 1 ? 'Recibo eliminado.' : `${ids.length} recibos eliminados.`
@@ -619,7 +649,7 @@ const PagosClubes = () => {
 
     const alDiaCount = clubesDelFiltro.filter((c) => c.pagoAfiliacionAlDia).length;
     const deudorCount = clubesDelFiltro.length - alDiaCount;
-    const atletasAlDiaCount = atletasDelFiltro.filter((a) => a.alDia).length;
+    const atletasAlDiaCount = atletasDelFiltro.filter((a) => !atletaTieneDeuda(a)).length;
     const atletasDeudorCount = atletasDelFiltro.length - atletasAlDiaCount;
     const avisosDelFiltro = avisos.filter((a) => matchesClub(getClubId(a)));
     const avisosPendientesCount = avisosDelFiltro.filter((a) => Number(a.estado ?? a.Estado) === 0).length;
@@ -628,6 +658,8 @@ const PagosClubes = () => {
     const isAtletasTab = activeTab === 'atletas';
     const isRecibosTab = activeTab === 'recibos';
     const isAvisosTab = activeTab === 'avisos';
+    const isEventosTab = activeTab === 'eventos';
+    const eventosPendientesCount = cobrosEvento.cobros.filter((c) => matchesClub(c.idClub) && esDeudaEvento(c)).length;
 
     const filteredAvisos = avisosDelFiltro.filter((aviso) => {
         const est = Number(aviso.estado ?? aviso.Estado ?? 0);
@@ -771,20 +803,24 @@ const PagosClubes = () => {
                           ? 'Atletas Federados'
                           : isAvisosTab
                             ? 'Avisos de Pago de Clubes'
-                            : 'Recibos'
+                            : isEventosTab
+                              ? 'Pagos de Eventos'
+                              : 'Recibos'
                 }
                 subtitle={
                     isClubesTab
                         ? 'Estado de pago de la suscripción anual a la federación (sincronizado con SportTrack).'
                         : isAtletasTab
-                          ? 'Marcá quién debe la cuota de afiliación y registrá el cobro de cada atleta.'
+                          ? 'Consultá las deudas de afiliación y de eventos, y registrá el cobro de cada atleta.'
+                          : isEventosTab
+                            ? 'Un cobro por atleta y evento, sincronizado con SportTrack.'
                           : isAvisosTab
                             ? 'Corroborá los pagos informados por los clubes y aprobá en un clic el estado de todos los atletas incluidos.'
                             : reciboAtletaNombre
                               ? `Historial de recibos de ${reciboAtletaNombre}.`
                               : 'Historial de todos los recibos registrados (clubes y atletas).'
                 }
-                icon={isClubesTab ? Building2 : isAtletasTab ? Users : isAvisosTab ? BellRing : Receipt}
+                icon={isClubesTab ? Building2 : isAtletasTab ? Users : isAvisosTab ? BellRing : isEventosTab ? Calendar : Receipt}
                 backTo={backTo}
                 backLabel={isSuperAdminView ? 'Dashboard federación' : 'Dashboard'}
                 actions={(
@@ -890,6 +926,21 @@ const PagosClubes = () => {
                 <button
                     type="button"
                     role="tab"
+                    aria-selected={isEventosTab}
+                    className={`pagos-tab ${isEventosTab ? 'pagos-tab-active' : ''}`}
+                    onClick={() => {
+                        setEventoCobroInicial(null);
+                        setActiveTab('eventos');
+                    }}
+                >
+                    <Calendar size={16} /> Eventos
+                    {eventosPendientesCount > 0 && (
+                        <span className="pagos-tab-badge">{eventosPendientesCount}</span>
+                    )}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
                     aria-selected={isAvisosTab}
                     className={`pagos-tab ${isAvisosTab ? 'pagos-tab-active' : ''}`}
                     onClick={() => setActiveTab('avisos')}
@@ -932,6 +983,8 @@ const PagosClubes = () => {
                                     ? 'Buscar club por nombre o sigla...'
                                     : isAtletasTab
                                       ? 'Buscar atleta por nombre, DNI o club...'
+                                      : isEventosTab
+                                        ? 'Buscar por atleta, DNI, club o evento...'
                                       : isAvisosTab
                                         ? 'Buscar aviso por club, atleta, comprobante o medio de pago...'
                                         : 'Buscar recibo por club, atleta, referencia o notas...'
@@ -951,7 +1004,7 @@ const PagosClubes = () => {
                             {clubFilterOptions.map((club) => (
                                 <option key={club.id} value={club.id}>{club.nombre}</option>
                             ))}
-                            {(atletas.some((a) => !a.idClub) || clubFilter === 'sin-club') && (
+                            {(atletas.some((a) => !a.idClub) || cobrosEvento.cobros.some((c) => !c.idClub) || clubFilter === 'sin-club') && (
                                 <option value="sin-club">Sin club (agente libre)</option>
                             )}
                         </select>
@@ -1036,6 +1089,13 @@ const PagosClubes = () => {
                             >
                                 Atletas
                             </button>
+                            <button
+                                type="button"
+                                className={`pagos-filter-btn ${reciboTipoFilter === 'eventos' ? 'active' : ''}`}
+                                onClick={() => setReciboTipoFilter('eventos')}
+                            >
+                                Eventos
+                            </button>
                         </div>
                     )}
                     {isRecibosTab && reciboAtletaId != null && (
@@ -1068,8 +1128,21 @@ const PagosClubes = () => {
                         {isClubesTab && 'Cargando clubes...'}
                         {isAtletasTab && 'Cargando atletas...'}
                         {isAvisosTab && 'Cargando avisos de pago...'}
+                        {isEventosTab && 'Cargando pagos de eventos...'}
                         {isRecibosTab && 'Cargando recibos...'}
                     </div>
+                ) : isEventosTab ? (
+                    <PagosEventos
+                        key={eventoCobroInicial ? `${eventoCobroInicial.participanteId}-${eventoCobroInicial.id}` : 'eventos'}
+                        data={cobrosEvento}
+                        error={errorCobrosEvento}
+                        onReload={() => Promise.all([loadCobrosEvento(), loadHistorial()])}
+                        searchTerm={searchTerm}
+                        clubFilter={clubFilter}
+                        initialEvento={eventoCobroInicial?.eventoId || ''}
+                        initialParticipante={eventoCobroInicial?.participanteId ?? null}
+                        onClearParticipante={() => setEventoCobroInicial(null)}
+                    />
                 ) : isAvisosTab ? (
                     <div className="pagos-avisos-list">
                         {filteredAvisos.length === 0 ? (
@@ -1365,7 +1438,7 @@ const PagosClubes = () => {
                                         <td colSpan={7} data-label="">
                                             <div className="pagos-empty">
                                                 {atletaFilter === 'deudores'
-                                                    ? 'No hay atletas con deuda de afiliación.'
+                                                    ? 'No hay atletas con deuda.'
                                                     : 'No se encontraron atletas.'}
                                             </div>
                                         </td>
@@ -1389,9 +1462,33 @@ const PagosClubes = () => {
                                                 </td>
                                                 <td data-label="Club">{atleta.nombreClub}</td>
                                                 <td data-label="Debe">
-                                                    <span className={`pagos-debe pagos-debe-${debe.tone}`}>
-                                                        {debe.text}
-                                                    </span>
+                                                    <div className="ce-athlete-debts">
+                                                        {(debe.tone !== 'ok' || !getCobrosAtleta(atleta).some(esDeudaEvento)) && (
+                                                            <span className={`pagos-debe pagos-debe-${debe.tone}`}>
+                                                                {debe.text}
+                                                            </span>
+                                                        )}
+                                                        <DeudasEventosAtleta
+                                                            cobros={getCobrosAtleta(atleta)}
+                                                            onOpen={(c) => {
+                                                                setEventoCobroInicial(c);
+                                                                setSearchTerm('');
+                                                                setActiveTab('eventos');
+                                                            }}
+                                                        />
+                                                        {getCobrosAtleta(atleta).some((c) => c.pagado) && (
+                                                            <details className="pagos-eventos-abonados">
+                                                                <summary>
+                                                                    {getCobrosAtleta(atleta).filter((c) => c.pagado).length} evento(s) pagado(s)
+                                                                </summary>
+                                                                {getCobrosAtleta(atleta).filter((c) => c.pagado).map((c) => (
+                                                                    <div key={c.id}>
+                                                                        {c.eventoNombre}: {formatMontoEvento(c.montoPagado ?? c.monto)}
+                                                                    </div>
+                                                                ))}
+                                                            </details>
+                                                        )}
+                                                    </div>
                                                 </td>
                                                 <td data-label="Estado">
                                                     <span
@@ -1535,6 +1632,11 @@ const PagosClubes = () => {
                                                     >
                                                         {tipoPagoLabel(recibo.tipoPago)}
                                                     </span>
+                                                    {recibo.tipoPago === 'InscripcionEvento' && recibo.eventoNombre && (
+                                                        <div style={{ fontSize: '0.75rem', marginTop: 4, color: 'var(--text-secondary)' }}>
+                                                            {recibo.eventoNombre}
+                                                        </div>
+                                                    )}
                                                 </td>
                                                 <td data-label="Monto">
                                                     <strong className="pagos-monto">

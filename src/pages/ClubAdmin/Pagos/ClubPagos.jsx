@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../../services/api';
 import PagoService from '../../../services/pagoService';
+import { PagosEventosAutonomo } from '../../../components/common/PagosEventos';
 import { useAuth } from '../../../context/AuthContext';
 import { pick, getClubId, sameClubId } from '../../../utils/apiHelpers';
 import { matchesSearch } from '../../../utils/searchUtils';
@@ -522,11 +523,24 @@ const ClubPagos = () => {
                         </span>
                     )}
                 </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activeTab === 'eventos'}
+                    className={`club-pagos-tab ${activeTab === 'eventos' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('eventos')}
+                >
+                    <CreditCard size={16} /> Eventos
+                </button>
             </div>
 
             {loading ? (
                 <Card>
                     <p className="club-pagos-empty">Cargando información de pagos...</p>
+                </Card>
+            ) : activeTab === 'eventos' ? (
+                <Card>
+                    <PagosEventosAutonomo />
                 </Card>
             ) : activeTab === 'informar' ? (
                 <div className="club-pagos-workspace">

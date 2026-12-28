@@ -65,7 +65,8 @@ const ClubEventosForm = () => {
                 ciudad: data.ciudad || '',
                 provincia: data.provincia || '',
                 cupoMaximo: data.cupoMaximo || '',
-                precioBase: data.precioBase || '',
+                precioBase: data.precioBase ?? 0,
+                fechaLimitePago: data.fechaLimitePago ? data.fechaLimitePago.split('T')[0] : '',
                 tieneCronometraje: data.tieneCronometraje || false,
                 requiereCertificadoMedico: data.requiereCertificadoMedico || false,
                 observaciones: data.observaciones || '',
@@ -161,6 +162,8 @@ const ClubEventosForm = () => {
                 provincia: formData.provincia,
                 cupoMaximo: formData.cupoMaximo ? parseInt(formData.cupoMaximo) : 0,
                 precioBase: formData.precioBase ? parseFloat(formData.precioBase) : 0,
+                fechaLimitePago: formData.fechaLimitePago ? String(formData.fechaLimitePago).substring(0, 10) : null,
+                actualizarFechaLimitePago: true,
                 tieneCronometraje: formData.tieneCronometraje,
                 requiereCertificadoMedico: formData.requiereCertificadoMedico,
                 observaciones: formData.observaciones,
@@ -367,15 +370,44 @@ const ClubEventosForm = () => {
                         </div>
 
                         <div className="form-group">
-                            <label>Precio Base ($)</label>
+                            <label htmlFor="sigdef-club-precio-base">Costo de inscripción por atleta ($) *</label>
                             <input
+                                id="sigdef-club-precio-base"
                                 type="number"
                                 name="precioBase"
-                                value={formData.precioBase}
+                                value={formData.precioBase ?? ''}
                                 onChange={handleChange}
                                 className="form-input"
                                 placeholder="0.00"
+                                min="0"
+                                max="100000000"
+                                step="0.01"
+                                required
                             />
+                            <small style={{ display: 'block', color: 'var(--text-secondary)', marginTop: 4 }}>Cobro único por atleta y evento. Ingresá 0 si es gratuito.</small>
+                        </div>
+                        <div className="form-group">
+                            <label htmlFor="sigdef-fecha-limite-pago">Fecha límite de pago</label>
+                            <input
+                                id="sigdef-fecha-limite-pago"
+                                type="date"
+                                name="fechaLimitePago"
+                                value={formData.fechaLimitePago ? String(formData.fechaLimitePago).substring(0, 10) : (formData.fechaFin || '')}
+                                onChange={handleChange}
+                                className="form-input"
+                            />
+                            <small style={{ display: 'block', color: 'var(--text-secondary)', marginTop: 4 }}>
+                                {formData.fechaLimitePago ? 'Fecha personalizada para abonar la inscripción.' : 'Por defecto, hasta el último día del evento.'}
+                            </small>
+                            {formData.fechaLimitePago && (
+                                <button
+                                    type="button"
+                                    onClick={() => setFormData(prev => ({ ...prev, fechaLimitePago: '' }))}
+                                    style={{ background: 'none', border: 0, padding: '4px 0 0', color: 'var(--text-accent, #60a5fa)', cursor: 'pointer', textDecoration: 'underline' }}
+                                >
+                                    Usar último día del evento
+                                </button>
+                            )}
                         </div>
 
                         <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '1.5rem' }}>
