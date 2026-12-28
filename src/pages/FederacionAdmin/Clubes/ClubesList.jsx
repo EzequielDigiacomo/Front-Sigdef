@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { formatDia } from '../../../utils/vigencia';
 import { api } from '../../../services/api';
 import Button from '../../../components/common/Button';
 import Card from '../../../components/common/Card';
@@ -13,7 +14,7 @@ import { withFederationScope, getClubFederationId, pick, getClubId } from '../..
 import PageHeader from '../../../components/common/PageHeader';
 import './Clubes.css';
 
-const getAfiliacionLabel = (alDia) => (alDia ? 'Al Día (Anual)' : 'Deudor');
+const getAfiliacionLabel = (alDia) => (alDia ? 'Al Día' : 'Deudor');
 const getAfiliacionBadgeClass = (alDia) => (alDia ? 'badge-success' : 'badge-danger');
 
 const ClubesList = () => {
@@ -63,6 +64,7 @@ const ClubesList = () => {
                     federacionNombre: pick(c, 'federacionNombre', 'FederacionNombre') || '',
                     activo: pick(c, 'activo', 'Activo') !== false,
                     pagoAfiliacionAlDia: pick(c, 'pagoAfiliacionAlDia', 'PagoAfiliacionAlDia') !== false,
+                    fechaVencimientoAfiliacion: pick(c, 'fechaVencimientoAfiliacion', 'FechaVencimientoAfiliacion') || null,
                     bloqueadoPorFaltaDePago: !!pick(c, 'bloqueadoPorFaltaDePago', 'BloqueadoPorFaltaDePago'),
                     planNombre: pick(c, 'planNombre', 'PlanNombre') || '',
                     frecuenciaPago: pick(c, 'frecuenciaPago', 'FrecuenciaPago') || '',
@@ -145,6 +147,11 @@ const ClubesList = () => {
                                 ? <><CheckCircle2 size={12} /> {getAfiliacionLabel(true)}</>
                                 : <><AlertCircle size={12} /> {getAfiliacionLabel(false)}</>}
                         </span>
+                        {club.fechaVencimientoAfiliacion && (
+                            <div style={{ fontSize: '0.75rem', marginTop: 4, color: 'var(--text-secondary)' }}>
+                                {club.pagoAfiliacionAlDia ? 'Vence' : 'Venció'}: {formatDia(club.fechaVencimientoAfiliacion)}
+                            </div>
+                        )}
                         <span className={`badge ${club.activo ? 'badge-info' : 'badge-secondary'}`}>
                             {club.activo ? 'Activo' : 'Inactivo'}
                         </span>

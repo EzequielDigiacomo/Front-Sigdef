@@ -94,7 +94,10 @@ const DestinatariosMultiSelect = ({
                                     const id = pickUsuarioId(usuario);
                                     if (!id) return null;
                                     return (
-                                        <label key={`user-${id}`} className="dest-multi-item">
+                                        <label
+                                        key={`user-${id}`}
+                                        className={`dest-multi-item${selectedSet.has(id) ? ' selected' : ''}`}
+                                    >
                                             <input
                                                 type="checkbox"
                                                 checked={selectedSet.has(id)}

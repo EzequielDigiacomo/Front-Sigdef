@@ -12,6 +12,7 @@ import {
     DEFAULT_BECA_2,
     updateFederacionConfigCache,
 } from '../../../hooks/useFederacionConfig';
+import VigenciaAfiliaciones from './VigenciaAfiliaciones';
 import './FederacionDetalles.css';
 
 const display = (value, fallback = '—') => {
@@ -498,6 +499,7 @@ const FederacionDetalles = () => {
                     </>
                 )}
             </Card>
+            <VigenciaAfiliaciones federacionId={effectiveFedId || federacion.idFederacion || federacion.id} />
         </div>
     );
 };

@@ -9,6 +9,8 @@ import { TIPO_DOCUMENTO_MAP } from '../../utils/enums';
 import { useAuth } from '../../context/AuthContext';
 import { extractPlanFromUser } from '../../utils/planHelpers';
 import notify from '../../services/notify';
+import { notificarDocumentosActualizados } from './FichaMedicaAtleta';
+import { fechaLocalISO, formatDia, sumarPeriodo } from '../../utils/vigencia';
 import './DocumentUploadModal.css';
 
 const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName }) => {
@@ -111,7 +113,7 @@ const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName 
             formData.append('File', selectedFile); // 'File' con F mayúscula
             formData.append('PersonaId', personId.toString()); // 'PersonaId' con P mayúscula
             formData.append('TipoDocumento', tipoDocumento.toString()); // 'TipoDocumento' con T mayúscula
-            if (fechaVencimiento) {
+            if (fechaVencimiento && String(tipoDocumento) !== '3') {
                 formData.append('FechaVencimiento', fechaVencimiento);
             }
 
@@ -133,6 +135,7 @@ const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName 
 
             if (response && response.success) {
                 setShowSuccessModal(true);
+                notificarDocumentosActualizados();
 
                 if (onSuccess) {
                     onSuccess(response);
@@ -264,14 +267,16 @@ const DocumentUploadModal = ({ isOpen, onClose, onSuccess, personId, personName 
 
                     {(tipoDocumento === '3' || tipoDocumento === 3) && (
                         <div className="mb-4">
-                            <label className="form-group-label">Fecha de vencimiento del apto</label>
+                            <label className="form-group-label">Fin de vigencia del apto</label>
                             <input
-                                type="date"
+                                type="text"
                                 className="form-input"
-                                value={fechaVencimiento}
-                                onChange={(e) => setFechaVencimiento(e.target.value)}
-                                disabled={loading}
+                                value={formatDia(sumarPeriodo(fechaLocalISO(), 1, 'anios'))}
+                                readOnly
                             />
+                            <small style={{ color: 'var(--text-secondary)' }}>
+                                El apto médico tiene una vigencia de un año desde el día de carga.
+                            </small>
                         </div>
                     )}
 

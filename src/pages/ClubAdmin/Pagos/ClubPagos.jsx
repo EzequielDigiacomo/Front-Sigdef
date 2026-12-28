@@ -1,3 +1,4 @@
+import { formatDia } from '../../../utils/vigencia';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
@@ -433,8 +434,10 @@ const ClubPagos = () => {
                     <div className={`club-pagos-club-status ${clubAlDia ? 'ok' : 'pending'}`}>
                         {clubAlDia ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                         <span>
-                            Afiliación anual del club:{' '}
+                            Afiliación del club:{' '}
                             <strong>{clubAlDia ? 'Al día' : 'Pendiente de pago'}</strong>
+                            {pick(club, 'fechaVencimientoAfiliacion', 'FechaVencimientoAfiliacion') &&
+                                ` · ${clubAlDia ? 'vence' : 'venció'} ${formatDia(pick(club, 'fechaVencimientoAfiliacion', 'FechaVencimientoAfiliacion'))}`}
                             {clubTieneAvisoPendiente && ' (Aviso en revisión)'}
                         </span>
                     </div>

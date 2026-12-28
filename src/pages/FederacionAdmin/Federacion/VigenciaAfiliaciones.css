@@ -1,0 +1,113 @@
+.fed-vigencia {
+    margin-top: 0.85rem;
+}
+
+.fed-vigencia-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85rem;
+}
+
+.fed-vigencia-box {
+    min-width: 0;
+    margin: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.fed-vigencia-box legend {
+    padding: 0 0.35rem;
+    color: var(--text-primary);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.fed-vigencia-box .form-group {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.fed-vigencia-box .form-group label {
+    text-align: left;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.fed-vigencia-box .form-input {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.fed-vigencia-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+}
+
+.fed-vigencia-footer {
+    margin-top: 0.85rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.fed-vigencia-footer .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    white-space: nowrap;
+    margin-left: auto;
+}
+
+.fed-vigencia-footer .fed-vigencia-check {
+    flex: 1 1 260px;
+}
+
+.fed-vigencia-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.fed-vigencia-check input {
+    margin-top: 0.2rem;
+}
+
+.fed-vigencia-check small {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+}
+
+.fed-vigencia-error {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+    .fed-vigencia-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .fed-vigencia-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

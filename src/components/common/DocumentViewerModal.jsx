@@ -5,6 +5,7 @@ import Button from './Button';
 import ConfirmationModal from './ConfirmationModal';
 import { api } from '../../services/api';
 import { TIPO_DOCUMENTO_MAP } from '../../utils/enums';
+import { notificarDocumentosActualizados } from './FichaMedicaAtleta';
 import './DocumentViewerModal.css';
 
 const getDocUrl = (doc) =>
@@ -127,6 +128,7 @@ const DocumentViewerModal = ({ isOpen, onClose, personId, personName, personDocu
             }
 
             await api.delete(`/Documentacion/${docId}`);
+            notificarDocumentosActualizados();
             setShowDeleteConfirm(false);
             setShowDeleteSuccess(true);
             setDocToDelete(null);

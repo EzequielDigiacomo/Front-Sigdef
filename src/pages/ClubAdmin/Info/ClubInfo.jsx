@@ -1,3 +1,4 @@
+import { formatDia } from '../../../utils/vigencia';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
@@ -367,8 +368,12 @@ const ClubInfo = () => {
                         <strong>{afiliacionAlDia ? 'Afiliación activa' : 'Membresía pendiente'}</strong>
                         <span>
                             {afiliacionAlDia
-                                ? `Cuota al día · vence 31/12/${new Date().getFullYear()}`
-                                : 'Regularizar cuota anual'}
+                                ? (clubData.fechaVencimientoAfiliacion
+                                    ? `Cuota al día · vence ${formatDia(clubData.fechaVencimientoAfiliacion)}`
+                                    : 'Cuota al día · sin vencimiento automático')
+                                : (clubData.fechaVencimientoAfiliacion
+                                    ? `Venció el ${formatDia(clubData.fechaVencimientoAfiliacion)} · Regularizar cuota`
+                                    : 'Regularizar cuota anual')}
                         </span>
                     </div>
                     {!afiliacionAlDia && (

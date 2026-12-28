@@ -42,6 +42,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { useDevice } from '../../../hooks/useDevice';
 import PageHeader from '../../../components/common/PageHeader';
 import RegistrarPagoModal from './RegistrarPagoModal';
+import { formatDia } from '../../../utils/vigencia';
 import './PagosClubes.css';
 
 const ESTADO_PAGO_PAGADO = 1;
@@ -60,6 +61,7 @@ const normalizeClub = (c) => ({
     idFederacion: getClubFederationId(c),
     federacionNombre: pick(c, 'federacionNombre', 'FederacionNombre') || '',
     pagoAfiliacionAlDia: pick(c, 'pagoAfiliacionAlDia', 'PagoAfiliacionAlDia') !== false,
+    fechaVencimientoAfiliacion: pick(c, 'fechaVencimientoAfiliacion', 'FechaVencimientoAfiliacion') || null,
     solicitudPagoPendiente: !!pick(c, 'solicitudPagoPendiente', 'SolicitudPagoPendiente'),
 });
 
@@ -106,6 +108,7 @@ const normalizeAtleta = (a) => {
         categoriaNombre: pick(a, 'categoriaNombre', 'CategoriaNombre') || '',
         estadoPago,
         alDia: estadoPago === ESTADO_PAGO_PAGADO,
+        fechaVencimientoAfiliacion: pick(a, 'fechaVencimientoAfiliacion', 'FechaVencimientoAfiliacion') || null,
     };
 };
 
@@ -356,6 +359,7 @@ const PagosClubes = () => {
         );
         try {
             await PagoService.toggleClubStatus(club.idClub, nextStatus);
+            loadClubes().catch(() => {});
             showAlert('success', `Estado de ${club.nombre} actualizado.`);
         } catch (err) {
             setClubes((prev) =>
@@ -382,6 +386,7 @@ const PagosClubes = () => {
         );
         try {
             await PagoService.toggleAtletaStatus(atleta.participanteId, nextAlDia);
+            loadAtletas().catch(() => {});
             showAlert(
                 'success',
                 nextAlDia
@@ -1229,9 +1234,14 @@ const PagosClubes = () => {
                                                         <AlertCircle size={12} />
                                                     )}
                                                     {club.pagoAfiliacionAlDia
-                                                        ? 'Al Día (Anual)'
+                                                        ? 'Al Día'
                                                         : 'Deudor'}
                                                 </span>
+                                                {club.fechaVencimientoAfiliacion && (
+                                                    <div style={{ fontSize: '0.75rem', marginTop: 4, color: 'var(--text-secondary)' }}>
+                                                        {club.pagoAfiliacionAlDia ? 'Vence' : 'Venció'}: {formatDia(club.fechaVencimientoAfiliacion)}
+                                                    </div>
+                                                )}
                                             </td>
                                             <td data-label="Al día">
                                                 <label className="pagos-toggle" title="Cambiar estado de afiliación">
@@ -1323,6 +1333,11 @@ const PagosClubes = () => {
                                                     >
                                                         {getEstadoPagoLabel(atleta.estadoPago)}
                                                     </span>
+                                                    {atleta.fechaVencimientoAfiliacion && (
+                                                        <div style={{ fontSize: '0.75rem', marginTop: 4, color: 'var(--text-secondary)' }}>
+                                                            {atleta.alDia ? 'Vence' : 'Venció'}: {formatDia(atleta.fechaVencimientoAfiliacion)}
+                                                        </div>
+                                                    )}
                                                 </td>
                                                 <td data-label="Marcar pago">
                                                     <label

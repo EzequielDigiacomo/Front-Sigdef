@@ -3,6 +3,7 @@ import { ImagePlus, X, FileText, Minus, Plus } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { extractPlanFromUser } from '../../utils/planHelpers';
 import { api } from '../../services/api';
+import { fechaLocalISO, formatDia, sumarPeriodo } from '../../utils/vigencia';
 import './AtletaPendingPhotos.css';
 
 const PHOTO_SLOTS = [
@@ -234,12 +235,12 @@ const AtletaPendingPhotos = ({
 
                                     {slot.needsExpiry && hasFile && (
                                         <div className="atleta-pending-photos__expiry">
-                                            <label>Vencimiento (opcional)</label>
+                                            <label>Fin de vigencia (1 año desde la carga)</label>
                                             <input
-                                                type="date"
+                                                type="text"
                                                 className="form-input"
-                                                value={entry.fechaVencimiento || ''}
-                                                onChange={(e) => updateSlot(slot.key, { fechaVencimiento: e.target.value })}
+                                                value={formatDia(sumarPeriodo(fechaLocalISO(), 1, 'anios'))}
+                                                readOnly
                                             />
                                         </div>
                                     )}

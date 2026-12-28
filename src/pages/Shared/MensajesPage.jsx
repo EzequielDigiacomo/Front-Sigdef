@@ -728,8 +728,8 @@ const MensajesPage = ({ modo: modoProp = 'auto' }) => {
                             )}
 
                             {modoEnvio === 'masivo' && puedeMasivo ? (
-                                <label>
-                                    Destinatarios
+                                <div className="mensajes-compose-field" role="group" aria-labelledby="mensajes-destinatarios-label">
+                                    <span id="mensajes-destinatarios-label">Destinatarios</span>
                                     <DestinatariosMultiSelect
                                         grupos={gruposMasivo}
                                         selectedIds={compose.destinatarioIds}
@@ -749,7 +749,7 @@ const MensajesPage = ({ modo: modoProp = 'auto' }) => {
                                         Se crea un hilo privado por cada destinatario. Cada uno
                                         responde por separado.
                                     </small>
-                                </label>
+                                </div>
                             ) : (
                                 <label>
                                     {destinatariosIndividual.label}

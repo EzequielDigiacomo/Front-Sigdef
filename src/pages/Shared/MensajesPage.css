@@ -294,7 +294,8 @@
     padding: 1rem;
 }
 
-.mensajes-compose label {
+.mensajes-compose > label,
+.mensajes-compose > .mensajes-compose-field {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;

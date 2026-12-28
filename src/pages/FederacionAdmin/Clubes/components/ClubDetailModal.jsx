@@ -3,13 +3,17 @@ import { useNavigate } from 'react-router-dom';
 import { Edit, Mail, Phone, MapPin, Users, Target } from 'lucide-react';
 import Modal from '../../../../components/common/Modal';
 import Button from '../../../../components/common/Button';
+import { formatDia } from '../../../../utils/vigencia';
 
 const ClubDetailModal = ({ isOpen, onClose, club, fedId, returnPath }) => {
     const navigate = useNavigate();
     if (!club) return null;
 
     const alDia = club.pagoAfiliacionAlDia !== false;
-    const afiliacionLabel = alDia ? 'Al Día (Anual)' : 'Deudor';
+    const afiliacionLabel = (alDia ? 'Al Día' : 'Deudor') +
+        (club.fechaVencimientoAfiliacion
+            ? ` · ${alDia ? 'vence' : 'venció'} ${formatDia(club.fechaVencimientoAfiliacion)}`
+            : '');
     const afiliacionClass = alDia ? 'badge-success' : 'badge-danger';
 
     const editPath = fedId

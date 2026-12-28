@@ -941,6 +941,9 @@ const AtletasForm = () => {
                                 onChange={handleChange}
                                 className={`form-input ${fieldErrors.fechaVencimientoApto ? 'error' : ''}`}
                             />
+                            <small style={{ color: 'var(--text-secondary)' }}>
+                                Al cargar el documento del apto médico, su vigencia se calcula automáticamente por un año desde la carga.
+                            </small>
                             <FieldError message={fieldErrors.fechaVencimientoApto} />
                         </div>
 

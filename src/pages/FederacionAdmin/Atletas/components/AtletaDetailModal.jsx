@@ -7,6 +7,8 @@ import Button from '../../../../components/common/Button';
 import ConfirmationModal from '../../../../components/common/ConfirmationModal';
 import DocumentUploadModal from '../../../../components/common/DocumentUploadModal';
 import DocumentViewerModal from '../../../../components/common/DocumentViewerModal';
+import FichaMedicaAtleta from '../../../../components/common/FichaMedicaAtleta';
+import { finAptoISO, estadoAptoDesdeDocumento, formatDia, formatCarga } from '../../../../utils/vigencia';
 import {
     CATEGORIA_MAP,
     getCategoriaLabel,
@@ -64,6 +66,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const [showUploadModal, setShowUploadModal] = useState(false);
     const [showViewerModal, setShowViewerModal] = useState(false);
     const [existingDocuments, setExistingDocuments] = useState([]);
+    const [aptoDocumento, setAptoDocumento] = useState({ cargado: false, doc: null });
 
     const [confirmModal, setConfirmModal] = useState({
         isOpen: false,
@@ -172,6 +175,9 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                                 becadoEnard: detail.becadoEnard ?? detail.BecadoEnard ?? base?.becadoEnard ?? false,
                                 becadoSdn: detail.becadoSdn ?? detail.BecadoSdn ?? base?.becadoSdn ?? false,
                                 montoBeca: detail.montoBeca ?? detail.MontoBeca ?? base?.montoBeca ?? 0,
+                                estadoPago: detail.estadoPago ?? detail.EstadoPago ?? base?.estadoPago,
+                                fechaInicioAfiliacion: detail.fechaInicioAfiliacion ?? detail.FechaInicioAfiliacion ?? null,
+                                fechaVencimientoAfiliacion: detail.fechaVencimientoAfiliacion ?? detail.FechaVencimientoAfiliacion ?? null,
                                 presentoAptoMedico: detail.presentoAptoMedico ?? detail.PresentoAptoMedico ?? base?.presentoAptoMedico ?? false,
                                 fechaAptoMedico: detail.fechaAptoMedico ?? detail.FechaAptoMedico ?? base?.fechaAptoMedico ?? null,
                                 fechaVencimientoApto: detail.fechaVencimientoApto ?? detail.FechaVencimientoApto ?? base?.fechaVencimientoApto ?? null,
@@ -630,8 +636,13 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
             : (sexoIdResolved != null && Number(sexoIdResolved) > 0 ? getSexoLabel(Number(sexoIdResolved)) : '—');
 
     const estaHabilitado = Boolean(view.estaHabilitado ?? view.EstaHabilitado);
-    const estadoApto = view.estadoApto ?? view.EstadoApto ?? (view.presentoAptoMedico ? 'SinVencimientoInformado' : 'Faltante');
-    const fechaVencApto = view.fechaVencimientoApto ?? view.FechaVencimientoApto ?? null;
+    const aptoActual = aptoDocumento.cargado ? aptoDocumento.doc : null;
+    const estadoApto = aptoActual
+        ? estadoAptoDesdeDocumento(aptoActual)
+        : view.estadoApto ?? view.EstadoApto ?? (view.presentoAptoMedico ? 'SinVencimientoInformado' : 'Faltante');
+    const fechaVencApto = aptoActual
+        ? finAptoISO(aptoActual.fechaCarga)
+        : view.fechaVencimientoApto ?? view.FechaVencimientoApto ?? null;
     const fechaCreacion = view.fechaCreacion ?? view.FechaCreacion ?? null;
     const motivosBloqueo = Array.isArray(view.motivosBloqueo ?? view.MotivosBloqueo)
         ? (view.motivosBloqueo ?? view.MotivosBloqueo)
@@ -884,6 +895,13 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                                 <option value={2} style={{ backgroundColor: '#dc2626', color: 'white' }}>Vencido</option>
                                 <option value={3} style={{ backgroundColor: '#d97706', color: 'white' }}>Parcial</option>
                             </select>
+                            {(view.fechaInicioAfiliacion || view.fechaVencimientoAfiliacion) && (
+                                <div className="detail-hint">
+                                    {view.fechaInicioAfiliacion && <>Inicio: {formatCarga(view.fechaInicioAfiliacion)}</>}
+                                    {view.fechaInicioAfiliacion && view.fechaVencimientoAfiliacion && ' · '}
+                                    {view.fechaVencimientoAfiliacion && <>Fin de vigencia: {formatDia(view.fechaVencimientoAfiliacion)}</>}
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -1016,6 +1034,32 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         </div>
                     )}
 
+                    <div className="atleta-ficha-section-title">Ficha Médica</div>
+                    {isOpen && (
+                        <FichaMedicaAtleta
+                            key={resolvedPid}
+                            personId={resolvedPid}
+                            athlete={view}
+                            onLoaded={(doc) => {
+                                setAptoDocumento({ cargado: true, doc });
+                                api.get(`/Atleta/${resolvedPid}`, { silentErrors: true, skipAudit: true })
+                                    .then((detail) => {
+                                        if (!detail) return;
+                                        setLocalAthlete((prev) => prev ? {
+                                            ...prev,
+                                            estadoApto: detail.estadoApto ?? detail.EstadoApto ?? prev.estadoApto,
+                                            presentoAptoMedico: detail.presentoAptoMedico ?? detail.PresentoAptoMedico ?? prev.presentoAptoMedico,
+                                            fechaAptoMedico: detail.fechaAptoMedico ?? detail.FechaAptoMedico ?? null,
+                                            fechaVencimientoApto: detail.fechaVencimientoApto ?? detail.FechaVencimientoApto ?? null,
+                                            estaHabilitado: detail.estaHabilitado ?? detail.EstaHabilitado ?? prev.estaHabilitado,
+                                            motivosBloqueo: detail.motivosBloqueo ?? detail.MotivosBloqueo ?? prev.motivosBloqueo,
+                                        } : prev);
+                                    })
+                                    .catch(() => {});
+                            }}
+                        />
+                    )}
+
                     <div className="atleta-ficha-docs">
                         <label className="detail-label" style={{ marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                             <FileText size={14} /> Documentación del Atleta
@@ -1054,7 +1098,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                         loadDocuments();
                     }}
                     personName={athlete.nombrePersona || `${athlete.nombre} ${athlete.apellido}`}
-                    personId={athlete.idPersona}
+                    personId={athlete.idPersona ?? resolvedPid}
                     existingDocuments={existingDocuments}
                 />
             )}

@@ -18,6 +18,8 @@ import DocumentViewerModal from '../../../components/common/DocumentViewerModal'
 import { getEstadoPagoLabel, getEstadoPagoColor, getCategoriaLabel, PARENTESCO_MAP, getEstadoFichajeLabel, getEstadoFichajeColor, getEstadoAptoLabel, getEstadoAptoColor } from '../../../utils/enums';
 import { TutorStatusCell, calcEdad } from '../../../components/common/TutorStatusCell';
 import { getParticipanteId, resolveAtletaSecondaryRoles, formatSecondaryRolesLabel } from '../../../utils/atletaUtils';
+import FichaMedicaAtleta from '../../../components/common/FichaMedicaAtleta';
+import { formatDia } from '../../../utils/vigencia';
 import { getPersonNombre, getPersonApellido } from '../../../utils/personName';
 import { matchesSearch } from '../../../utils/searchUtils';
 import { getClubId, sameClubId } from '../../../utils/apiHelpers';
@@ -926,6 +928,12 @@ const ClubAtletas = () => {
                                     <span className="label">Estado de Pago:</span>
                                     {renderEstadoPagoCell(atletaDetails)}
                                 </div>
+                                {atletaDetails.fechaVencimientoAfiliacion && (
+                                    <div className="detail-row">
+                                        <span className="label">Fin de vigencia de afiliación:</span>
+                                        <span className="value">{formatDia(atletaDetails.fechaVencimientoAfiliacion)}</span>
+                                    </div>
+                                )}
                                 <div className="detail-row">
                                     <span className="label">Apto Médico:</span>
                                     <span className="value">
@@ -945,6 +953,14 @@ const ClubAtletas = () => {
                                     </div>
                                 )}
                             </div>
+                        </div>
+
+                        <div className="detail-section">
+                            <h4><FileText size={18} /> Ficha Médica</h4>
+                            <FichaMedicaAtleta
+                                personId={getParticipanteId(atletaDetails)}
+                                athlete={atletaDetails}
+                            />
                         </div>
 
                         <div className="detail-section">
