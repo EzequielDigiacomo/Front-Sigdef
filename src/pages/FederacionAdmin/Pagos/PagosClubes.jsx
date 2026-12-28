@@ -105,6 +105,7 @@ const normalizeAtleta = (a) => {
         nombrePersona: resolveNombrePersona(a),
         documento: resolveDocumento(a),
         nombreClub: resolveNombreClub(a),
+        idClub: getClubId(a) || getClubId(a?.participante ?? a?.Participante ?? null),
         categoriaNombre: pick(a, 'categoriaNombre', 'CategoriaNombre') || '',
         estadoPago,
         alDia: estadoPago === ESTADO_PAGO_PAGADO,
@@ -125,6 +126,8 @@ const normalizeRecibo = (p) => ({
     tipoPago: pick(p, 'tipoPago', 'TipoPago') || '',
     clubId: getClubId(p),
     clubNombre: pick(p, 'clubNombre', 'ClubNombre') || '',
+    participanteClubId: pick(p, 'participanteClubId', 'ParticipanteClubId') || null,
+    participanteClubNombre: pick(p, 'participanteClubNombre', 'ParticipanteClubNombre') || '',
     participanteId: pick(p, 'participanteId', 'ParticipanteId'),
     participanteNombre: pick(p, 'participanteNombre', 'ParticipanteNombre') || 'Sin nombre',
     eventoNombre: pick(p, 'eventoNombre', 'EventoNombre') || '',
@@ -206,6 +209,7 @@ const PagosClubes = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [togglingId, setTogglingId] = useState(null);
     const [searchTerm, setSearchTerm] = useState('');
+    const [clubFilter, setClubFilter] = useState('');
     const [atletaFilter, setAtletaFilter] = useState('deudores');
     const [reciboTipoFilter, setReciboTipoFilter] = useState('todos');
     const [reciboAtletaId, setReciboAtletaId] = useState(null);
@@ -328,7 +332,11 @@ const PagosClubes = () => {
 
     useEffect(() => {
         setSelectedReciboIds([]);
-    }, [reciboTipoFilter, reciboAtletaId, searchTerm]);
+    }, [reciboTipoFilter, reciboAtletaId, searchTerm, clubFilter]);
+
+    useEffect(() => {
+        setClubFilter('');
+    }, [fedId]);
 
     const openRecibosAtleta = (atleta) => {
         setReciboAtletaId(atleta.participanteId);
@@ -448,11 +456,50 @@ const PagosClubes = () => {
         await Promise.all([loadClubes(), loadHistorial()]);
     };
 
-    const filteredClubes = clubes.filter((club) =>
+    const atletasPorId = new Map(atletas.map((a) => [String(a.participanteId), a]));
+
+    const getReciboClub = (recibo) => {
+        if (recibo.clubId) return { id: recibo.clubId, nombre: recibo.clubNombre };
+        if (recibo.participanteClubId) {
+            return { id: recibo.participanteClubId, nombre: recibo.participanteClubNombre };
+        }
+        const atleta = recibo.participanteId != null
+            ? atletasPorId.get(String(recibo.participanteId))
+            : null;
+        return atleta?.idClub ? { id: atleta.idClub, nombre: atleta.nombreClub } : { id: null, nombre: '' };
+    };
+
+    const clubFilterOptions = (() => {
+        const options = new Map();
+        const add = (id, nombre) => {
+            if (id && !options.has(String(id))) {
+                options.set(String(id), { id: String(id), nombre: nombre || `Club ${id}` });
+            }
+        };
+        clubes.forEach((c) => add(c.idClub, c.nombre));
+        atletas.forEach((a) => add(a.idClub, a.nombreClub));
+        recibos.forEach((r) => {
+            const c = getReciboClub(r);
+            add(c.id, c.nombre);
+        });
+        avisos.forEach((a) => add(getClubId(a), pick(a, 'clubNombre', 'ClubNombre')));
+        return Array.from(options.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    })();
+
+    const matchesClub = (id) => {
+        if (!clubFilter) return true;
+        if (clubFilter === 'sin-club') return !id;
+        return id != null && String(id) === clubFilter;
+    };
+
+    const clubesDelFiltro = clubes.filter((club) => matchesClub(club.idClub));
+    const atletasDelFiltro = atletas.filter((atleta) => matchesClub(atleta.idClub));
+
+    const filteredClubes = clubesDelFiltro.filter((club) =>
         matchesSearch(searchTerm, club.nombre, club.siglas)
     );
 
-    const filteredAtletas = atletas.filter((atleta) => {
+    const filteredAtletas = atletasDelFiltro.filter((atleta) => {
         const matchesText = matchesSearch(
             searchTerm,
             atleta.nombrePersona,
@@ -474,6 +521,7 @@ const PagosClubes = () => {
     const recibosAtletas = recibos.filter((r) => r.tipoPago === 'AtletaAfiliacion');
 
     const filteredRecibos = recibos.filter((recibo) => {
+        if (!matchesClub(getReciboClub(recibo).id)) return false;
         if (reciboAtletaId != null && Number(recibo.participanteId) !== Number(reciboAtletaId)) {
             return false;
         }
@@ -507,10 +555,11 @@ const PagosClubes = () => {
         (sum, recibo) => sum + (Number(recibo.monto) || 0),
         0
     );
-    const totalClubes = recibos
+    const recibosDelFiltro = recibos.filter((r) => matchesClub(getReciboClub(r).id));
+    const totalClubes = recibosDelFiltro
         .filter((r) => r.tipoPago === 'ClubAfiliacion')
         .reduce((sum, r) => sum + (Number(r.monto) || 0), 0);
-    const totalAtletas = recibos
+    const totalAtletas = recibosDelFiltro
         .filter((r) => r.tipoPago === 'AtletaAfiliacion')
         .reduce((sum, r) => sum + (Number(r.monto) || 0), 0);
 
@@ -568,18 +617,19 @@ const PagosClubes = () => {
         }
     };
 
-    const alDiaCount = clubes.filter((c) => c.pagoAfiliacionAlDia).length;
-    const deudorCount = clubes.length - alDiaCount;
-    const atletasAlDiaCount = atletas.filter((a) => a.alDia).length;
-    const atletasDeudorCount = atletas.length - atletasAlDiaCount;
-    const avisosPendientesCount = avisos.filter((a) => Number(a.estado ?? a.Estado) === 0).length;
+    const alDiaCount = clubesDelFiltro.filter((c) => c.pagoAfiliacionAlDia).length;
+    const deudorCount = clubesDelFiltro.length - alDiaCount;
+    const atletasAlDiaCount = atletasDelFiltro.filter((a) => a.alDia).length;
+    const atletasDeudorCount = atletasDelFiltro.length - atletasAlDiaCount;
+    const avisosDelFiltro = avisos.filter((a) => matchesClub(getClubId(a)));
+    const avisosPendientesCount = avisosDelFiltro.filter((a) => Number(a.estado ?? a.Estado) === 0).length;
 
     const isClubesTab = activeTab === 'clubes';
     const isAtletasTab = activeTab === 'atletas';
     const isRecibosTab = activeTab === 'recibos';
     const isAvisosTab = activeTab === 'avisos';
 
-    const filteredAvisos = avisos.filter((aviso) => {
+    const filteredAvisos = avisosDelFiltro.filter((aviso) => {
         const est = Number(aviso.estado ?? aviso.Estado ?? 0);
         if (avisoFilter === 'pendientes' && est !== 0) return false;
         if (avisoFilter === 'aprobados' && est !== 1) return false;
@@ -857,9 +907,9 @@ const PagosClubes = () => {
                     onClick={() => setActiveTab('recibos')}
                 >
                     <Receipt size={16} /> Recibos
-                    {recibos.length > 0 && (
+                    {recibosDelFiltro.length > 0 && (
                         <span className="pagos-tab-badge pagos-tab-badge-muted">
-                            {recibos.length}
+                            {recibosDelFiltro.length}
                         </span>
                     )}
                 </button>
@@ -889,6 +939,22 @@ const PagosClubes = () => {
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
+                    </div>
+                    <div className="pagos-club-filter">
+                        <Building2 size={17} aria-hidden="true" />
+                        <select
+                            aria-label="Filtrar por club"
+                            value={clubFilter}
+                            onChange={(e) => setClubFilter(e.target.value)}
+                        >
+                            <option value="">Todos los clubes</option>
+                            {clubFilterOptions.map((club) => (
+                                <option key={club.id} value={club.id}>{club.nombre}</option>
+                            ))}
+                            {(atletas.some((a) => !a.idClub) || clubFilter === 'sin-club') && (
+                                <option value="sin-club">Sin club (agente libre)</option>
+                            )}
+                        </select>
                     </div>
                     {isAvisosTab && (
                         <div className="pagos-filter-group">
