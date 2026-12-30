@@ -113,6 +113,7 @@ const Auditoria = () => {
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState('');
     const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [filterFedId, setFilterFedId] = useState('');
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalCount, setTotalCount] = useState(0);
@@ -176,7 +177,7 @@ const Auditoria = () => {
 
     useEffect(() => {
         setPage(1);
-    }, [debouncedSearch]);
+    }, [debouncedSearch, filterFedId]);
 
     useEffect(() => {
         if (!isAuthenticated) {
@@ -187,15 +188,19 @@ const Auditoria = () => {
         let cancelled = false;
 
         const loadLogs = async ({ silent = false } = {}) => {
-            if (document.visibilityState === 'hidden') return;
+            if (silent && document.visibilityState === 'hidden') return;
             try {
                 if (!silent) setLoading(true);
+
+                const fedQuery = filterFedId
+                    ? `&idFederacion=${encodeURIComponent(filterFedId)}`
+                    : '';
 
                 // Con búsqueda: traemos un lote amplio y filtramos en cliente
                 // (usuario, detalle, acción, módulo, IP) para que coincida sí o sí.
                 if (debouncedSearch) {
                     let data = await api.get(
-                        `/support/logs?pageNumber=1&pageSize=2000&search=${encodeURIComponent(debouncedSearch)}`
+                        `/support/logs?pageNumber=1&pageSize=2000&search=${encodeURIComponent(debouncedSearch)}${fedQuery}`
                     ).catch(() => null);
                     if (cancelled) return;
 
@@ -204,7 +209,7 @@ const Auditoria = () => {
                         : (Array.isArray(data?.items) ? data.items : []);
 
                     if (list.length === 0) {
-                        data = await api.get('/support/logs?limit=2000');
+                        data = await api.get(`/support/logs?limit=2000${fedQuery}`);
                         if (cancelled) return;
                         list = Array.isArray(data)
                             ? data
@@ -225,6 +230,7 @@ const Auditoria = () => {
                     pageNumber: String(page),
                     pageSize: String(PAGE_SIZE),
                 });
+                if (filterFedId) params.set('idFederacion', filterFedId);
                 const data = await api.get(`/support/logs?${params.toString()}`);
                 if (cancelled) return;
 
@@ -270,7 +276,7 @@ const Auditoria = () => {
             window.removeEventListener('focus', onFocus);
             document.removeEventListener('visibilitychange', onVisibility);
         };
-    }, [isAuthenticated, page, debouncedSearch]);
+    }, [isAuthenticated, page, debouncedSearch, filterFedId]);
 
     useEffect(() => {
         if (!isAuthenticated) return undefined;
@@ -828,18 +834,51 @@ const Auditoria = () => {
             </Card>
 
             <Card>
-                <div style={{ marginBottom: '1.5rem', minWidth: 0 }}>
-                    <SearchInput
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Buscar por acción, error, DNI, pantalla o usuario..."
-                    />
+                <div style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: '0.75rem',
+                    alignItems: 'stretch',
+                    marginBottom: '1.5rem',
+                    minWidth: 0,
+                }}>
+                    <div style={{ flex: '1 1 240px', minWidth: 0 }}>
+                        <SearchInput
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Buscar por acción, error, DNI, pantalla o usuario..."
+                        />
+                    </div>
+                    <select
+                        value={filterFedId}
+                        onChange={(e) => setFilterFedId(e.target.value)}
+                        aria-label="Filtrar por federación"
+                        style={{
+                            flex: '0 1 260px',
+                            minWidth: 180,
+                            padding: '0.75rem 0.85rem',
+                            borderRadius: 'var(--radius-md)',
+                            border: '1px solid var(--border-color)',
+                            background: 'var(--bg-card)',
+                            color: 'var(--text-primary)',
+                            fontSize: '0.9rem',
+                        }}
+                    >
+                        <option value="">Todas las federaciones</option>
+                        {fedRows.map((f) => (
+                            <option key={f.id} value={String(f.id)}>{f.nombre}</option>
+                        ))}
+                    </select>
                 </div>
 
                 {loading ? (
                     <p style={{ color: 'var(--text-secondary)' }}>Cargando registros...</p>
                 ) : logs.length === 0 ? (
-                    <p style={{ color: 'var(--text-secondary)' }}>No hay registros de auditoría.</p>
+                    <p style={{ color: 'var(--text-secondary)' }}>
+                        {filterFedId
+                            ? 'No hay registros de auditoría para esta federación.'
+                            : 'No hay registros de auditoría.'}
+                    </p>
                 ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', minWidth: 0 }}>
                         {logs.map((log) => {
