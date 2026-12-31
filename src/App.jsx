@@ -5,6 +5,7 @@ import MainLayout from './components/layout/MainLayout';
 import MainLayoutClub from './components/layout/MainLayoutClub';
 import MainLayoutSuper from './components/layout/MainLayoutSuper';
 import Login from './pages/Login';
+import SsoHandoff from './pages/SsoHandoff';
 import Home from './pages/HomePage';
 
 // Importaciones del Portal de Superadmin
@@ -178,6 +179,7 @@ function App() {
             <Route path="/" element={<Home />} />
 
             <Route path="/login" element={<LoginRoute />} />
+            <Route path="/sso" element={<SsoHandoff />} />
 
             { }
             <Route path="/dashboard" element={

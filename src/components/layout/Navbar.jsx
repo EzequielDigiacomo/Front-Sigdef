@@ -6,6 +6,7 @@ import Button from '../common/Button';
 import ThemeToggle from '../common/ThemeToggle';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
 import usePendingTraspasos from '../../hooks/usePendingTraspasos';
+import BrandLogos from './BrandLogos';
 import './Navbar.css';
 
 const Navbar = ({ toggleSidebar, hideSidebarToggle }) => {
@@ -41,7 +42,7 @@ const Navbar = ({ toggleSidebar, hideSidebarToggle }) => {
                         <Menu size={24} color="var(--text-secondary)" />
                     </button>
                 )}
-                <img src="/logo_full.png" alt="SIGDEF Logo" className="brand-logo-img" />
+                <BrandLogos sigdef={<img src="/logo_full.png" alt="SIGDEF Logo" className="brand-logo-img" />} />
             </div>
 
             <div className="navbar-center desktop-only">

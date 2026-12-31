@@ -6,6 +6,7 @@ import Button from '../common/Button';
 import ThemeToggle from '../common/ThemeToggle';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
 import usePendingTraspasos from '../../hooks/usePendingTraspasos';
+import BrandLogos from './BrandLogos';
 import './Navbar.css';
 
 const NavbarClub = ({ toggleSidebar, hideSidebarToggle }) => {
@@ -33,7 +34,7 @@ const NavbarClub = ({ toggleSidebar, hideSidebarToggle }) => {
                         <Menu size={24} color="var(--text-secondary)" />
                     </button>
                 )}
-                <h1 className="brand-logo text-gradient">SIGDEF</h1>
+                <BrandLogos sigdef={<h1 className="brand-logo text-gradient">SIGDEF</h1>} />
             </div>
 
             <div className="navbar-center desktop-only">

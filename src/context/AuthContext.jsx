@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { api } from '../services/api';
 import { jwtDecode } from 'jwt-decode';
 import { normalizePlan, canAccessSigdef } from '../utils/planHelpers';
@@ -137,92 +137,100 @@ export const AuthProvider = ({ children }) => {
         restoreSession();
     }, []);
 
+    const establishSession = useCallback((response) => {
+        const {
+            token: responseToken,
+            Token: responseTokenPascal,
+            idPersona,
+            username: responseUsername,
+            email,
+            rol,
+            rolFederacion,
+            nombre,
+            apellido,
+            nombreCompleto,
+            clubNombre,
+            ClubNombre,
+        } = response;
+
+        const token = responseToken || responseTokenPascal;
+        if (!token) {
+            throw new Error('El servidor no devolvió token de autenticación');
+        }
+
+        const decoded = decodeTokenSafe(token);
+        const jwtRoleClaim =
+            decoded?.['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || decoded?.role;
+        const roleClaim = jwtRoleClaim || rol || rolFederacion || response.RolFederacion;
+
+        const finalClubId = resolveClubId(response, decoded);
+        const finalFederacionId = resolveFederacionId(response, decoded);
+
+        let mappedRole = 'FEDERACION';
+        if (roleClaim === 'SUPERADMIN' || roleClaim === 'SuperAdmin') {
+            mappedRole = 'SUPERADMIN';
+        } else if (roleClaim === 'Club') {
+            mappedRole = 'CLUB';
+        } else if (roleClaim === 'Federacion' || roleClaim === 'Admin') {
+            mappedRole = 'FEDERACION';
+        } else if (roleClaim === 'Usuario' && finalClubId) {
+            mappedRole = 'CLUB';
+        } else if (roleClaim === 'Usuario') {
+            mappedRole = 'FEDERACION';
+        }
+
+        const plan = normalizePlan(response.plan || response.Plan);
+
+        if (mappedRole !== 'SUPERADMIN' && !canAccessSigdef(plan)) {
+            throw new Error(
+                plan
+                    ? `Tu plan actual (${plan.nombre}) no incluye acceso a SIGDEF. Necesitás un plan SIGDEF o Pack Dúo.`
+                    : 'Tu cuenta no tiene un plan SaaS asignado. Contactá al administrador.'
+            );
+        }
+
+        if (mappedRole === 'CLUB' && !finalClubId) {
+            throw new Error(
+                'La cuenta de club no tiene un club asociado (IdClub vacío). Pedile al administrador que vincule el usuario al club.'
+            );
+        }
+
+        const finalNombreCompleto =
+            nombreCompleto || (nombre && apellido ? `${nombre} ${apellido}` : nombre || '');
+
+        const loggedUser = {
+            username: responseUsername || decoded?.unique_name || decoded?.name,
+            token,
+            idPersona: idPersona || 0,
+            nombreCompleto: finalNombreCompleto,
+            email: email || '',
+            role: mappedRole,
+            idClub: finalClubId,
+            idFederacion: finalFederacionId,
+            clubNombre: clubNombre || ClubNombre || null,
+            plan,
+        };
+
+        setUser(toSessionUser(loggedUser));
+        saveSessionUser(loggedUser);
+        return loggedUser;
+    }, []);
+
     const login = async (username, password) => {
         try {
             const response = await api.post('/auth/login', { username, password });
-
-            const {
-                token: responseToken,
-                Token: responseTokenPascal,
-                idPersona,
-                username: responseUsername,
-                email,
-                rol,
-                rolFederacion,
-                nombre,
-                apellido,
-                nombreCompleto,
-                clubNombre,
-                ClubNombre,
-            } = response;
-
-            const token = responseToken || responseTokenPascal;
-            if (!token) {
-                throw new Error('El servidor no devolvió token de autenticación');
-            }
-
-            const decoded = decodeTokenSafe(token);
-            const jwtRoleClaim =
-                decoded?.['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] || decoded?.role;
-            const roleClaim = jwtRoleClaim || rol || rolFederacion || response.RolFederacion;
-
-            const finalClubId = resolveClubId(response, decoded);
-            const finalFederacionId = resolveFederacionId(response, decoded);
-
-            let mappedRole = 'FEDERACION';
-            if (roleClaim === 'SUPERADMIN' || roleClaim === 'SuperAdmin') {
-                mappedRole = 'SUPERADMIN';
-            } else if (roleClaim === 'Club') {
-                mappedRole = 'CLUB';
-            } else if (roleClaim === 'Federacion' || roleClaim === 'Admin') {
-                mappedRole = 'FEDERACION';
-            } else if (roleClaim === 'Usuario' && finalClubId) {
-                mappedRole = 'CLUB';
-            } else if (roleClaim === 'Usuario') {
-                mappedRole = 'FEDERACION';
-            }
-
-            const plan = normalizePlan(response.plan || response.Plan);
-
-            if (mappedRole !== 'SUPERADMIN' && !canAccessSigdef(plan)) {
-                throw new Error(
-                    plan
-                        ? `Tu plan actual (${plan.nombre}) no incluye acceso a SIGDEF. Necesitás un plan SIGDEF o Pack Dúo.`
-                        : 'Tu cuenta no tiene un plan SaaS asignado. Contactá al administrador.'
-                );
-            }
-
-            if (mappedRole === 'CLUB' && !finalClubId) {
-                throw new Error(
-                    'La cuenta de club no tiene un club asociado (IdClub vacío). Pedile al administrador que vincule el usuario al club.'
-                );
-            }
-
-            const finalNombreCompleto =
-                nombreCompleto || (nombre && apellido ? `${nombre} ${apellido}` : nombre || '');
-
-            const loggedUser = {
-                username: responseUsername || decoded?.unique_name || decoded?.name,
-                token,
-                idPersona: idPersona || 0,
-                nombreCompleto: finalNombreCompleto,
-                email: email || '',
-                role: mappedRole,
-                idClub: finalClubId,
-                idFederacion: finalFederacionId,
-                clubNombre: clubNombre || ClubNombre || null,
-                plan,
-            };
-
-            setUser(toSessionUser(loggedUser));
-            saveSessionUser(loggedUser);
-
+            establishSession(response);
             return true;
         } catch (error) {
             console.error('Error during login:', error);
             throw error;
         }
     };
+
+    const loginWithHandoff = useCallback(async (code) => {
+        const response = await api.post('/auth/handoff/exchange', { code });
+        return establishSession(response);
+    }, [establishSession]);
 
     const logout = () => {
         console.log('Cerrando sesión...');
@@ -234,6 +242,7 @@ export const AuthProvider = ({ children }) => {
     const value = {
         user,
         login,
+        loginWithHandoff,
         logout,
         isAuthenticated: !!user,
         loading,

@@ -8,7 +8,9 @@ import {
 import Button from '../common/Button';
 import ThemeToggle from '../common/ThemeToggle';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
+import BrandLogos from './BrandLogos';
 import './MainLayout.css';
+import './Navbar.css';
 
 const NAV_SECTIONS = [
     {
@@ -130,10 +132,16 @@ const MainLayoutSuper = () => {
                     paddingBottom: '0.65rem',
                     borderBottom: 'var(--glass-border)',
                 }}>
-                    <ShieldAlert size={20} color="var(--primary)" />
-                    <span className="sidebar-title text-gradient" style={{ fontSize: '0.95rem', fontWeight: 'bold' }}>
-                        SIGDEF SaaS
-                    </span>
+                    <BrandLogos
+                        sigdef={(
+                            <>
+                                <ShieldAlert size={20} color="var(--primary)" />
+                                <span className="sidebar-title text-gradient" style={{ fontSize: '0.95rem', fontWeight: 'bold' }}>
+                                    SIGDEF SaaS
+                                </span>
+                            </>
+                        )}
+                    />
                 </div>
 
                 <nav className="sidebar-nav" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', flex: 1, overflowY: 'auto' }}>

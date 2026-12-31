@@ -63,8 +63,9 @@ const handleResponse = async (response, options = {}) => {
 
         const hadSession = hasStoredSession();
         const isLoginRequest = response.url?.includes('/auth/login');
+        const isHandoffRequest = response.url?.includes('/auth/handoff');
 
-        if (hadSession && !isLoginRequest) {
+        if (hadSession && !isLoginRequest && !isHandoffRequest) {
             clearSession();
             if (window.location.pathname !== '/login') {
                 window.location.href = '/login';

@@ -55,6 +55,61 @@
     transform: scale(1.05);
 }
 
+.brand-pair {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.brand-sporttrack-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.15rem 0.4rem 0.15rem 0.15rem;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.brand-sporttrack-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+}
+
+.brand-sporttrack-btn:disabled {
+    cursor: wait;
+    opacity: 0.7;
+}
+
+.brand-sporttrack-img {
+    height: 36px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+}
+
+.brand-sporttrack-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+}
+
+.sidebar-header .brand-pair {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.sidebar-header .brand-sporttrack-label {
+    display: none;
+}
+
+.sidebar-header .brand-sporttrack-img {
+    height: 28px;
+}
+
 .menu-toggle {
     display: none;
     background: none;
@@ -225,6 +280,14 @@
 
     .brand-logo-img {
         height: 36px;
+    }
+
+    .brand-sporttrack-img {
+        height: 30px;
+    }
+
+    .brand-sporttrack-label {
+        display: none;
     }
 
     .navbar-left {
