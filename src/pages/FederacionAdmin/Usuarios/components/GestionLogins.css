@@ -148,6 +148,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0.35rem;
     width: 32px;
     height: 32px;
     border-radius: var(--radius-sm);
@@ -155,6 +156,10 @@
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
+}
+
+.login-action-btn span {
+    display: none;
 }
 
 .login-action-btn:hover {
@@ -293,5 +298,71 @@
 
     .login-form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .login-mobile-card .login-actions-row {
+        gap: 0.45rem;
+        margin-top: 0.45rem;
+    }
+
+    .login-mobile-card .login-action-btn {
+        flex: 1 1 0;
+        width: auto;
+        min-height: 44px;
+        height: auto;
+        padding: 0.45rem 0.35rem;
+        border-radius: 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+    }
+
+    .login-mobile-card .login-action-btn span {
+        display: inline;
+    }
+
+    .login-mobile-card .login-action-btn.is-edit {
+        color: #93c5fd;
+        border-color: rgba(59, 130, 246, 0.55);
+        background: rgba(59, 130, 246, 0.18);
+    }
+
+    .login-mobile-card .login-action-btn.is-key {
+        color: #fcd34d;
+        border-color: rgba(245, 158, 11, 0.55);
+        background: rgba(245, 158, 11, 0.16);
+    }
+
+    .login-mobile-card .login-action-btn.is-enable {
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.6);
+        background: rgba(16, 185, 129, 0.16);
+    }
+
+    .login-mobile-card .login-action-btn.is-disable {
+        color: #fca5a5;
+        border-color: rgba(239, 68, 68, 0.6);
+        background: rgba(239, 68, 68, 0.16);
+    }
+}
+
+@media (max-width: 768px) {
+    .user-management-container .module-back-btn {
+        display: none;
+    }
+
+    .user-management-container .module-page-header,
+    .user-management-container .module-page-header.has-back,
+    .user-management-container .module-page-header.has-actions,
+    .user-management-container .module-page-header.has-back.has-actions,
+    .user-management-container .module-page-header.has-back:not(.has-actions) {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "titles"
+            "actions";
+    }
+
+    .user-management-container .module-page-header-actions,
+    .user-management-container .module-page-header-actions .btn {
+        width: 100%;
     }
 }

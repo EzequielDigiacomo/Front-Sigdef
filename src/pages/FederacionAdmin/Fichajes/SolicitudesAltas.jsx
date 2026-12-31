@@ -227,9 +227,9 @@ const SolicitudesAltas = () => {
                         </thead>
                         <tbody>
                             {loading ? (
-                                <tr><td colSpan="7" className="text-center">Cargando...</td></tr>
+                                <tr className="traspasos-empty-row"><td colSpan="7" className="text-center">Cargando...</td></tr>
                             ) : sortedFiltered.length === 0 ? (
-                                <tr><td colSpan="7" className="text-center">No hay solicitudes en este filtro.</td></tr>
+                                <tr className="traspasos-empty-row"><td colSpan="7" className="text-center">No hay solicitudes en este filtro.</td></tr>
                             ) : sortedFiltered.map((row) => (
                                 <tr key={row.id}>
                                     <td>

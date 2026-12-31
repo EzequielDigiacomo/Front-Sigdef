@@ -1,4 +1,4 @@
-import { getAuthToken, getStoredUser } from './authSession';
+import { getAuthToken, getStoredUser, hasStoredSession } from './authSession';
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5029/api';
 
@@ -43,7 +43,9 @@ const postAuditRaw = async (endpoint, body) => {
     });
 
     if (!response.ok) {
-        throw new Error(`audit ${response.status}`);
+        const error = new Error(`audit ${response.status}`);
+        error.status = response.status;
+        throw error;
     }
 };
 
@@ -72,6 +74,8 @@ const shouldSendClick = (el, label) => {
  */
 export const trackClientAction = ({ accion, detalle, modulo = 'Frontend' } = {}) => {
     if (!accion) return;
+    // Sin sesión el API responde 401 y el navegador lo muestra en consola.
+    if (!hasStoredSession()) return;
 
     const payload = {
         accion: String(accion).slice(0, 100),
@@ -89,7 +93,8 @@ export const trackClientAction = ({ accion, detalle, modulo = 'Frontend' } = {})
     (async () => {
         try {
             await postAuditRaw('/Auditoria/client-action', payload);
-        } catch {
+        } catch (error) {
+            if (error?.status === 401 || error?.status === 403) return;
             try {
                 await postAuditRaw('/support/client-action', payload);
             } catch {

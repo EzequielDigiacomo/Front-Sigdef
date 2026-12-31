@@ -41,20 +41,28 @@ export const formatSecondaryRolesLabel = (meta) => {
         .join(' / ');
 };
 
+const tieneFlagsDeRol = (data) => Boolean(
+    data && (
+        'esDelegado' in data || 'EsDelegado' in data
+        || 'esTutor' in data || 'EsTutor' in data
+        || 'esEntrenador' in data || 'EsEntrenador' in data
+    )
+);
+
 /**
  * Resuelve si el atleta también es Delegado, Tutor o Entrenador.
- * Usa los flags del DTO del backend y, si vienen en false/ausentes, aplica fallback
- * contra /Auth/usuarios (incluyendo match por DNI/username), /Tutor/{id} y /Entrenador/{id}.
+ * El listado y el detalle ya traen esos flags. No consulta /Tutor/{id} ni /Entrenador/{id}:
+ * si la persona no tiene ese rol, el API responde 404 y el navegador lo muestra en consola.
  */
 export const resolveAtletaSecondaryRoles = async (apiClient, opts) => {
     const { id, documento, data } = opts || {};
     const estadoFichaje = Number(data?.estadoFichaje ?? data?.EstadoFichaje ?? 0);
     const dadoDeBaja = Boolean(data?.dadoDeBaja ?? data?.DadoDeBaja) || estadoFichaje === 4;
     let esDelegado = Boolean(data?.esDelegado ?? data?.EsDelegado);
-    let esTutor = Boolean(data?.esTutor ?? data?.EsTutor);
-    let esEntrenador = Boolean(data?.esEntrenador ?? data?.EsEntrenador);
+    const esTutor = Boolean(data?.esTutor ?? data?.EsTutor);
+    const esEntrenador = Boolean(data?.esEntrenador ?? data?.EsEntrenador);
 
-    if (esDelegado || esTutor || esEntrenador || !apiClient) {
+    if (tieneFlagsDeRol(data) || esDelegado || esTutor || esEntrenador || !apiClient) {
         return { esDelegado, esTutor, esEntrenador, dadoDeBaja };
     }
 
@@ -69,15 +77,7 @@ export const resolveAtletaSecondaryRoles = async (apiClient, opts) => {
             data?.Participante?.Dni
     );
 
-    const [usuariosRes, tutorRes, entrenadorRes] = await Promise.all([
-        apiClient.get('/Auth/usuarios', { silentErrors: true, skipAudit: true }).catch(() => null),
-        Number.isFinite(numId) && numId > 0
-            ? apiClient.get(`/Tutor/${numId}`, { silentErrors: true, skipAudit: true }).catch(() => null)
-            : Promise.resolve(null),
-        Number.isFinite(numId) && numId > 0
-            ? apiClient.get(`/Entrenador/${numId}`, { silentErrors: true, skipAudit: true }).catch(() => null)
-            : Promise.resolve(null),
-    ]);
+    const usuariosRes = await apiClient.get('/Auth/usuarios', { silentErrors: true, skipAudit: true }).catch(() => null);
 
     if (Array.isArray(usuariosRes)) {
         esDelegado = usuariosRes.some((u) => {
@@ -94,13 +94,6 @@ export const resolveAtletaSecondaryRoles = async (apiClient, opts) => {
             }
             return false;
         });
-    }
-
-    if (tutorRes && (tutorRes.participanteId || tutorRes.ParticipanteId || tutorRes.idPersona || tutorRes.tipoTutor || tutorRes.TipoTutor)) {
-        esTutor = true;
-    }
-    if (entrenadorRes && (entrenadorRes.participanteId || entrenadorRes.ParticipanteId || entrenadorRes.idPersona)) {
-        esEntrenador = true;
     }
 
     return { esDelegado, esTutor, esEntrenador, dadoDeBaja };

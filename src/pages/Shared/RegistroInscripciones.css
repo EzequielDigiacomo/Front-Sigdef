@@ -85,6 +85,20 @@
         gap: 0.85rem;
     }
 
+    .inscripciones-page .module-back-btn {
+        display: none;
+    }
+
+    .inscripciones-page .module-page-header,
+    .inscripciones-page .module-page-header.has-back,
+    .inscripciones-page .module-page-header.has-back.has-actions,
+    .inscripciones-page .module-page-header:has(.inscripciones-header-actions) {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "titles"
+            "actions";
+    }
+
     .inscripciones-page .inscripciones-content-card {
         padding: 0.65rem 0 !important;
         background: transparent !important;

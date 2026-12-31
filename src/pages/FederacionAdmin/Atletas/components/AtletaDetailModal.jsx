@@ -57,6 +57,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const superAdminFedMatch = returnPath.match(/^\/superadmin\/federacion\/([^/]+)/);
     const { nombreBeca1, nombreBeca2 } = useFederacionConfig(superAdminFedMatch?.[1] || null);
     const [localAthlete, setLocalAthlete] = useState(athlete);
+    const [cargandoDetalle, setCargandoDetalle] = useState(false);
     const [savingField, setSavingField] = useState(null);
     const [tutores, setTutores] = useState([]);
     const [loadingTutor, setLoadingTutor] = useState(false);
@@ -88,6 +89,12 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
 
             // Hidratar de forma independiente (/Atleta/{id} primero, sin bloquearse por /Persona/{id})
             if (pid != null) {
+                setCargandoDetalle(true);
+                let pendientes = 2;
+                const marcarDetalleListo = () => {
+                    pendientes -= 1;
+                    if (pendientes <= 0 && !cancelled) setCargandoDetalle(false);
+                };
                 const pickStr = (...vals) => {
                     for (const v of vals) {
                         if (v != null && String(v).trim() !== '' && String(v).trim() !== '-') {
@@ -184,7 +191,8 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                             };
                         });
                     })
-                    .catch(() => {});
+                    .catch(() => {})
+                    .finally(marcarDetalleListo);
 
                 // Complemento independiente desde /Persona/{id} (ej. sexoId cuando /Atleta/{id} legacy no lo trae)
                 api.get(`/Persona/${pid}`, { silentErrors: true, skipAudit: true })
@@ -210,7 +218,10 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
                             };
                         });
                     })
-                    .catch(() => {});
+                    .catch(() => {})
+                    .finally(marcarDetalleListo);
+            } else {
+                setCargandoDetalle(false);
             }
 
             resolveAtletaSecondaryRoles(api, {
@@ -623,6 +634,7 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
     const emailDisplay = cleanText(view.email, view.Email, pNested.email, pNested.Email);
     const telefonoDisplay = cleanText(view.telefono, view.Telefono, pNested.telefono, pNested.Telefono);
     const direccionDisplay = cleanText(view.direccion, view.Direccion, pNested.direccion, pNested.Direccion);
+    const textoMientrasCarga = (valor) => (valor === '—' && cargandoDetalle ? 'Cargando...' : valor);
     const sexoIdResolved = view.sexoId ?? view.SexoId ?? pNested.sexoId ?? pNested.SexoId ?? null;
     const sexoDisplayRaw = cleanText(
         view.sexoDisplay,
@@ -804,20 +816,20 @@ const AtletaDetailModal = ({ isOpen, onClose, athlete, onRefresh, returnPath = '
 
                     <div>
                         <label className="detail-label">Sexo</label>
-                        <div className="detail-value">{sexoDisplay}</div>
+                        <div className="detail-value">{textoMientrasCarga(sexoDisplay)}</div>
                     </div>
                     <div>
                         <label className="detail-label">Email</label>
-                        <div className="detail-value">{emailDisplay}</div>
+                        <div className="detail-value">{textoMientrasCarga(emailDisplay)}</div>
                     </div>
                     <div>
                         <label className="detail-label">Teléfono</label>
-                        <div className="detail-value">{telefonoDisplay}</div>
+                        <div className="detail-value">{textoMientrasCarga(telefonoDisplay)}</div>
                     </div>
 
                     <div className="atleta-ficha-span-2">
                         <label className="detail-label">Dirección</label>
-                        <div className="detail-value">{direccionDisplay}</div>
+                        <div className="detail-value">{textoMientrasCarga(direccionDisplay)}</div>
                     </div>
                     <div>
                         <label className="detail-label">Fecha de Alta</label>

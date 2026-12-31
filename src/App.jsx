@@ -142,7 +142,6 @@ const LoginRoute = () => {
   if (isAuthenticated) {
 
     const redirectPath = user.role === 'CLUB' ? '/club' : (user.role === 'SUPERADMIN' ? '/superadmin' : '/dashboard');
-    console.log('Usuario ya autenticado, redirigiendo a:', redirectPath);
     return <Navigate to={redirectPath} replace />;
   }
 

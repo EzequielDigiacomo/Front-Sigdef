@@ -97,19 +97,23 @@ const LoginGrid = ({ usuarios, onEditPassword, onEditProfile, onToggleActivo, sh
                         )}
                         {u.telefono && <p><Phone size={14} /> {u.telefono}</p>}
                         <div className="login-actions-row">
-                            <button type="button" className="login-action-btn" onClick={() => onEditProfile(u)} title="Editar perfil">
-                                <Edit size={16} />
+                            <button type="button" className="login-action-btn is-edit" onClick={() => onEditProfile(u)} title="Editar perfil" aria-label="Editar perfil">
+                                <Edit size={18} />
+                                <span>Editar</span>
                             </button>
-                            <button type="button" className="login-action-btn" onClick={() => onEditPassword(u)} title="Cambiar contraseña">
-                                <Key size={16} />
+                            <button type="button" className="login-action-btn is-key" onClick={() => onEditPassword(u)} title="Cambiar contraseña" aria-label="Cambiar contraseña">
+                                <Key size={18} />
+                                <span>Clave</span>
                             </button>
                             <button
                                 type="button"
                                 className={`login-action-btn ${u.activo === false ? 'is-enable' : 'is-disable'}`}
                                 onClick={() => onToggleActivo(u)}
                                 title={u.activo === false ? 'Habilitar cuenta' : 'Deshabilitar cuenta'}
+                                aria-label={u.activo === false ? 'Habilitar cuenta' : 'Deshabilitar cuenta'}
                             >
-                                {u.activo === false ? <Power size={15} /> : <PowerOff size={15} />}
+                                {u.activo === false ? <Power size={18} /> : <PowerOff size={18} />}
+                                <span>{u.activo === false ? 'Activar' : 'Desactivar'}</span>
                             </button>
                         </div>
                     </div>

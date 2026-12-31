@@ -157,7 +157,7 @@ const TraspasosBandeja = () => {
     );
 
     return (
-        <div className={`page-container traspasos-page ${isMobileView ? 'mobile-view' : ''}`}>
+        <div className={`page-container traspasos-page traspasos-bandeja ${isMobileView ? 'mobile-view' : ''}`}>
             <PageHeader
                 title="Traspasos"
                 subtitle="Bandeja de solicitudes de traspaso entre clubes"

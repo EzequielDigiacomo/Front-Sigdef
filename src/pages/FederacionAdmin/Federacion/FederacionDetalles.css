@@ -235,6 +235,26 @@
     font-weight: 600;
 }
 
+@media (max-width: 768px) {
+    .fed-page .module-back-btn {
+        display: none;
+    }
+
+    .fed-page .module-page-header,
+    .fed-page .module-page-header.has-back,
+    .fed-page .module-page-header.has-back.has-actions,
+    .fed-page .module-page-header.has-back:not(.has-actions) {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "titles"
+            "actions";
+    }
+
+    .fed-page .module-page-header.has-back:not(.has-actions) {
+        grid-template-areas: "titles";
+    }
+}
+
 @media (max-width: 720px) {
     .fed-grid,
     .fed-form-grid,
