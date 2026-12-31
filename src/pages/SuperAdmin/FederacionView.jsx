@@ -328,6 +328,7 @@ const FederacionView = () => {
                     actual={atletasActual}
                     maxAtletas={cupo.maxAtletas}
                     planNombre={cupo.planNombre}
+                    fechaVencimiento={pick(federacion, 'fechaVencimientoPlan', 'FechaVencimientoPlan')}
                     loading={loading}
                 />
             </header>

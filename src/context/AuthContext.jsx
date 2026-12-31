@@ -106,6 +106,10 @@ export const AuthProvider = ({ children }) => {
                 const idFederacion = resolveFederacionId({ ...parsedUser, ...(me || {}) }, decoded);
                 const clubNombre =
                     me?.clubNombre || me?.ClubNombre || parsedUser.clubNombre || parsedUser.ClubNombre || null;
+                const fechaVencimientoPlan =
+                    me?.fechaVencimientoPlan || me?.FechaVencimientoPlan
+                    || parsedUser.fechaVencimientoPlan || parsedUser.FechaVencimientoPlan
+                    || null;
 
                 const restoredUser = {
                     ...parsedUser,
@@ -113,6 +117,7 @@ export const AuthProvider = ({ children }) => {
                     idClub,
                     idFederacion,
                     clubNombre,
+                    fechaVencimientoPlan,
                 };
                 delete restoredUser.clubId;
                 delete restoredUser.IdClub;
@@ -209,6 +214,7 @@ export const AuthProvider = ({ children }) => {
             idFederacion: finalFederacionId,
             clubNombre: clubNombre || ClubNombre || null,
             plan,
+            fechaVencimientoPlan: response.fechaVencimientoPlan || response.FechaVencimientoPlan || null,
         };
 
         setUser(toSessionUser(loggedUser));

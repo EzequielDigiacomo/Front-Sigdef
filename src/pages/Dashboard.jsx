@@ -113,6 +113,9 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
     const [atletasActual, setAtletasActual] = useState(0);
+    const [fechaVencimientoPlan, setFechaVencimientoPlan] = useState(
+        user?.fechaVencimientoPlan || user?.FechaVencimientoPlan || null
+    );
 
     const plan = useMemo(
         () => normalizePlan(user?.plan || user?.Plan),
@@ -125,6 +128,9 @@ const Dashboard = () => {
                 const fedId = user?.idFederacion || user?.federacionId || 1;
                 const data = await api.get(`/Federaciones/${fedId}`);
                 setFederacionNombre(data.nombre || data.razonSocial || data.Nombre || 'Federación Principal');
+                setFechaVencimientoPlan(
+                    data.fechaVencimientoPlan || data.FechaVencimientoPlan || null
+                );
             } catch {
                 setFederacionNombre('Federación SIGDEF');
             }
@@ -274,6 +280,7 @@ const Dashboard = () => {
                     actual={atletasActual}
                     maxAtletas={plan?.maxAtletas ?? -1}
                     planNombre={plan?.nombre || ''}
+                    fechaVencimiento={fechaVencimientoPlan}
                     loading={loading}
                 />
             </header>
