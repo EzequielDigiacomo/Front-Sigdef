@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
@@ -8,16 +8,22 @@ const homeForRole = (role) => {
     return '/dashboard';
 };
 
+// El código es de un solo uso. En desarrollo React remonta el efecto: reutilizar la misma promesa evita canjearlo dos veces.
+let pendingExchange = null;
+const exchangeHandoffOnce = (loginWithHandoff, code) => {
+    if (!pendingExchange || pendingExchange.code !== code) {
+        pendingExchange = { code, promise: loginWithHandoff(code) };
+    }
+    return pendingExchange.promise;
+};
+
 const SsoHandoff = () => {
     const [searchParams] = useSearchParams();
     const navigate = useNavigate();
     const { loginWithHandoff } = useAuth();
     const [error, setError] = useState('');
-    const startedRef = useRef(false);
 
     useEffect(() => {
-        if (startedRef.current) return;
-        startedRef.current = true;
         let cancelled = false;
         const code = (searchParams.get('code') || '').trim();
 
@@ -28,7 +34,7 @@ const SsoHandoff = () => {
             }
 
             try {
-                const loggedUser = await loginWithHandoff(code);
+                const loggedUser = await exchangeHandoffOnce(loginWithHandoff, code);
                 if (cancelled) return;
                 navigate(homeForRole(loggedUser?.role), { replace: true });
             } catch (err) {

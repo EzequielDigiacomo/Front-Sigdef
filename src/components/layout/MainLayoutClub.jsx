@@ -7,97 +7,72 @@ import GlobalSearch from '../common/GlobalSearch';
 import { useDevice } from '../../hooks/useDevice';
 import { useAuth } from '../../context/AuthContext';
 import { warmupApi } from '../../services/api';
+import { NAV_LAYOUT_NAVBAR, NAV_LAYOUT_SIDEBAR, readNavLayout, saveNavLayout } from '../../utils/navLayout';
 import './MainLayout.css';
 
 const MainLayoutClub = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const [isHovering, setIsHovering] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
+    const [navLayout, setNavLayout] = useState(() => readNavLayout(NAV_LAYOUT_NAVBAR));
+    const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 768);
     const { isNative } = useDevice();
     const { user } = useAuth();
+    const sidebarMode = !isNative && navLayout === NAV_LAYOUT_SIDEBAR;
+    const desktopSidebar = sidebarMode && !isMobile;
 
     useEffect(() => {
         if (user) warmupApi(user);
     }, [user?.idClub, user?.idFederacion]);
 
     useEffect(() => {
-        if (isNative) return; // No necesitamos temporizador de inactividad en mobile app
+        const onResize = () => setIsMobile(window.innerWidth <= 768);
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, []);
 
-        let inactivityTimer;
-
-        const resetTimer = () => {
-            clearTimeout(inactivityTimer);
-            if (!sidebarCollapsed && !isHovering) {
-                inactivityTimer = setTimeout(() => {
-                    setSidebarCollapsed(true);
-                }, 10000); 
-            }
-        };
-
-        const events = ['mousemove', 'keypress', 'click', 'scroll', 'touchstart'];
-        events.forEach(event => {
-            document.addEventListener(event, resetTimer);
-        });
-
-        resetTimer(); 
-
-        return () => {
-            clearTimeout(inactivityTimer);
-            events.forEach(event => {
-                document.removeEventListener(event, resetTimer);
-            });
-        };
-    }, [sidebarCollapsed, isHovering, isNative]);
-
-    const handleSidebarHover = (hovering) => {
-        setIsHovering(hovering);
-        if (hovering && sidebarCollapsed) {
-            setSidebarCollapsed(false);
-        }
-    };
-
-    const toggleSidebar = () => {
-        setSidebarCollapsed(!sidebarCollapsed);
+    const handleNavLayoutChange = (next) => {
+        setNavLayout(next);
+        saveNavLayout(next);
+        setSidebarOpen(false);
     };
 
     return (
-        <div className={`app-container ${isNative ? 'is-mobile' : ''}`}>
+        <div className={`app-container ${isNative ? 'is-mobile' : ''} ${desktopSidebar ? 'nav-mode-sidebar' : ''}`}>
             {!isNative && (
-                <div
-                    className="sidebar-wrapper"
-                    onMouseEnter={() => handleSidebarHover(true)}
-                    onMouseLeave={() => handleSidebarHover(false)}
-                >
+                <div className="sidebar-wrapper">
                     <SidebarClub
-                        isOpen={sidebarOpen}
-                        isCollapsed={sidebarCollapsed}
+                        isOpen={sidebarOpen || desktopSidebar}
                         closeMobile={() => setSidebarOpen(false)}
-                        toggleSidebar={toggleSidebar}
+                        navLayout={navLayout}
+                        onNavLayoutChange={handleNavLayoutChange}
+                        showDesktopChrome={desktopSidebar}
                     />
                 </div>
             )}
-            
-            <div className={`main-content ${sidebarCollapsed || isNative ? 'sidebar-collapsed full-width' : ''}`}>
-                <NavbarClub
-                    toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
-                    toggleCollapse={toggleSidebar}
-                    isCollapsed={sidebarCollapsed}
-                    hideSidebarToggle={isNative}
-                />
+
+            <div className={`main-content ${isNative || desktopSidebar ? 'full-width' : ''}`}>
+                {(!desktopSidebar || isNative) && (
+                    <NavbarClub
+                        toggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+                        hideSidebarToggle={isNative || desktopSidebar}
+                        hideNavLinks={desktopSidebar}
+                        navLayout={navLayout}
+                        onNavLayoutChange={isNative ? undefined : handleNavLayoutChange}
+                    />
+                )}
                 <main className="page-content container">
                     <Outlet />
                 </main>
 
                 {isNative && (
                     <>
-                        <MobileNavBar 
-                            role={user?.role} 
-                            onSearchClick={() => setSearchOpen(true)} 
+                        <MobileNavBar
+                            role={user?.role}
+                            onSearchClick={() => setSearchOpen(true)}
                         />
-                        <GlobalSearch 
-                            isOpen={searchOpen} 
-                            onClose={() => setSearchOpen(false)} 
+                        <GlobalSearch
+                            isOpen={searchOpen}
+                            onClose={() => setSearchOpen(false)}
                             role={user?.role}
                         />
                     </>

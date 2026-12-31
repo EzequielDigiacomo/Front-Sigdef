@@ -197,6 +197,25 @@
     
 }
 
+.nav-layout-toggle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.nav-layout-toggle:hover {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
 .user-info {
     display: flex;
     align-items: center;

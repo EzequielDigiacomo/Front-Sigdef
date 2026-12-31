@@ -1,38 +1,20 @@
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import {
-    LayoutDashboard, Users, Trophy, Shield, UserCheck, Award,
-    ChevronLeft, ChevronRight, KeyRound, Briefcase, Mail, ClipboardList,
-    ArrowRightLeft, ShieldCheck,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
 import usePendingTraspasos from '../../hooks/usePendingTraspasos';
+import BrandLogos from './BrandLogos';
+import NavLayoutToggle from './NavLayoutToggle';
+import ThemeToggle from '../common/ThemeToggle';
+import { getFederacionNavItems } from '../../config/federacionNavItems';
 import './Sidebar.css';
 
-const Sidebar = ({ isOpen, closeMobile, isCollapsed, toggleSidebar }) => {
-    const { user } = useAuth();
+const Sidebar = ({ isOpen, closeMobile, navLayout, onNavLayoutChange, showDesktopChrome = false }) => {
+    const { user, logout } = useAuth();
     const navigate = useNavigate();
     const { hasUnread, unreadCount } = useUnreadMessages(true);
     const { hasPending, pendingCount } = usePendingTraspasos(true);
-
-    const navItems = [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
-        { icon: Shield, label: 'Clubes', path: '/dashboard/clubes' },
-        { icon: Users, label: 'Atletas', path: '/dashboard/atletas' },
-        { icon: ClipboardList, label: 'Solicitudes', path: '/dashboard/solicitudes' },
-        { icon: ShieldCheck, label: 'Padrón', path: '/dashboard/padron' },
-        { icon: ArrowRightLeft, label: 'Traspasos', path: '/dashboard/traspasos', showBadge: true, badgeCount: pendingCount, hasBadge: hasPending },
-        { icon: Award, label: 'Entrenadores', path: '/dashboard/entrenadores' },
-        { icon: Briefcase, label: 'Delegados Club', path: '/dashboard/delegados' },
-        { icon: UserCheck, label: 'Tutores', path: '/dashboard/tutores' },
-        { icon: ClipboardList, label: 'Registro Inscripciones', path: '/dashboard/registro-inscripciones' },
-        { icon: Mail, label: 'Mensajes', path: '/dashboard/mensajes', showBadge: true },
-        { icon: Trophy, label: 'Federación', path: '/dashboard/federacion' },
-    ];
-
-    if (user?.role === 'FEDERACION') {
-        navItems.push({ icon: KeyRound, label: 'Logins & Usuarios', path: '/dashboard/usuarios' });
-    }
+    const navItems = getFederacionNavItems(user);
 
     const handleNavigation = (e, path) => {
         e.preventDefault();
@@ -40,21 +22,24 @@ const Sidebar = ({ isOpen, closeMobile, isCollapsed, toggleSidebar }) => {
         if (closeMobile) closeMobile();
     };
 
+    const badgeCount = (item) => (item.badgeKind === 'traspasos' ? pendingCount : unreadCount);
+    const badgeVisible = (item) => {
+        if (!item.showBadge) return false;
+        if (item.badgeKind === 'traspasos') return hasPending && pendingCount > 0;
+        return hasUnread && unreadCount > 0;
+    };
+
     return (
         <>
-            <aside className={`sidebar glass-panel ${isOpen ? 'open' : ''} ${isCollapsed ? 'collapsed' : ''}`}>
+            <aside className={`sidebar glass-panel ${isOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
-                    <div className="logo-placeholder">
-                        <Shield size={32} color="var(--primary)" />
-                    </div>
-                    <span className="sidebar-title">Panel Admin</span>
-                    <button
-                        className="collapse-toggle"
-                        onClick={toggleSidebar}
-                        title={isCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'}
-                    >
-                        {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-                    </button>
+                    <BrandLogos sigdef={<img src="/logo_full.png" alt="SIGDEF" className="sidebar-brand-logo" />} />
+                    {showDesktopChrome && onNavLayoutChange && (
+                        <div className="sidebar-header-actions">
+                            <NavLayoutToggle layout={navLayout} onChange={onNavLayoutChange} />
+                            <ThemeToggle />
+                        </div>
+                    )}
                 </div>
 
                 <nav className="sidebar-nav">
@@ -64,21 +49,29 @@ const Sidebar = ({ isOpen, closeMobile, isCollapsed, toggleSidebar }) => {
                             to={item.path}
                             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                             onClick={(e) => handleNavigation(e, item.path)}
-                            title={isCollapsed ? item.label : ''}
-                            end={item.path === '/dashboard'}
+                            end={item.exact}
                         >
                             <span className="nav-item-icon-wrap">
                                 <item.icon size={20} />
                             </span>
                             <span className="nav-label">{item.label}</span>
-                            {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                <span className="nav-unread-count" aria-label={`${item.badgeCount ?? unreadCount} pendientes`}>
-                                    {(item.badgeCount ?? unreadCount) > 99 ? '99+' : (item.badgeCount ?? unreadCount)}
+                            {badgeVisible(item) && (
+                                <span className="nav-unread-count" aria-label={`${badgeCount(item)} pendientes`}>
+                                    {badgeCount(item) > 99 ? '99+' : badgeCount(item)}
                                 </span>
                             )}
                         </NavLink>
                     ))}
                 </nav>
+
+                {showDesktopChrome && (
+                    <div className="sidebar-footer">
+                        <button type="button" className="sidebar-logout" onClick={logout}>
+                            <LogOut size={18} />
+                            Cerrar sesión
+                        </button>
+                    </div>
+                )}
             </aside>
             {isOpen && <div className="sidebar-overlay" onClick={closeMobile}></div>}
         </>

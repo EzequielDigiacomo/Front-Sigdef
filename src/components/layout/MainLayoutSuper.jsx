@@ -9,6 +9,8 @@ import Button from '../common/Button';
 import ThemeToggle from '../common/ThemeToggle';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
 import BrandLogos from './BrandLogos';
+import NavLayoutToggle from './NavLayoutToggle';
+import { NAV_LAYOUT_NAVBAR, NAV_LAYOUT_SIDEBAR, readNavLayout, saveNavLayout } from '../../utils/navLayout';
 import './MainLayout.css';
 import './Navbar.css';
 
@@ -45,7 +47,9 @@ const isPathActive = (pathname, path, exact) => {
 const MainLayoutSuper = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.innerWidth >= 1024);
+    const [navLayout, setNavLayout] = useState(() => readNavLayout(NAV_LAYOUT_SIDEBAR));
     const { logout } = useAuth();
+    const navbarMode = navLayout === NAV_LAYOUT_NAVBAR;
     const navigate = useNavigate();
     const location = useLocation();
     const { hasUnread, unreadCount } = useUnreadMessages(true);
@@ -61,7 +65,17 @@ const MainLayoutSuper = () => {
         return () => window.removeEventListener('resize', onResize);
     }, []);
 
-    const sidebarVisible = isDesktop || sidebarOpen;
+    const sidebarVisible = navbarMode
+        ? (!isDesktop && sidebarOpen)
+        : (isDesktop || sidebarOpen);
+    const flatNavItems = NAV_SECTIONS.flatMap((section) => section.items);
+    const navMidpoint = Math.ceil(flatNavItems.length / 2);
+
+    const handleNavLayoutChange = (next) => {
+        setNavLayout(next);
+        saveNavLayout(next);
+        setSidebarOpen(false);
+    };
 
     const handleNavigation = (e, path) => {
         e.preventDefault();
@@ -105,7 +119,57 @@ const MainLayoutSuper = () => {
     };
 
     return (
-        <div className={`app-container superadmin-layout ${!isDesktop ? 'is-mobile-super' : ''}`}>
+        <div className={`app-container superadmin-layout ${!isDesktop ? 'is-mobile-super' : ''} ${navbarMode ? 'nav-mode-bar' : ''}`}>
+            {navbarMode && (
+                <nav className="navbar glass-panel">
+                    <div className="navbar-left">
+                        {!isDesktop && (
+                            <button type="button" className="menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Abrir menú">
+                                <Menu size={22} color="var(--text-secondary)" />
+                            </button>
+                        )}
+                        <BrandLogos sigdef={<img src="/logo_full.png" alt="SIGDEF" className="brand-logo-img" />} />
+                    </div>
+                    {isDesktop && (
+                        <div className="navbar-center desktop-only">
+                            <div className="nav-row">
+                                {flatNavItems.slice(0, navMidpoint).map((item) => (
+                                    <NavLink
+                                        key={item.path}
+                                        to={item.path}
+                                        end={item.exact}
+                                        className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                                    >
+                                        <span className="nav-label">{item.label}</span>
+                                        {item.showBadge && hasUnread && (
+                                            <span className="nav-unread-dot">{unreadCount > 99 ? '99+' : unreadCount}</span>
+                                        )}
+                                    </NavLink>
+                                ))}
+                            </div>
+                            <div className="nav-row">
+                                {flatNavItems.slice(navMidpoint).map((item) => (
+                                    <NavLink
+                                        key={item.path}
+                                        to={item.path}
+                                        className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                                    >
+                                        <span className="nav-label">{item.label}</span>
+                                    </NavLink>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+                    <div className="navbar-right">
+                        <NavLayoutToggle layout={navLayout} onChange={handleNavLayoutChange} />
+                        <ThemeToggle />
+                        <Button variant="ghost" size="sm" onClick={logout} title="Cerrar Sesión">
+                            <LogOut size={18} />
+                        </Button>
+                    </div>
+                </nav>
+            )}
+            {(!navbarMode || !isDesktop) && (
             <aside
                 className={`sidebar glass-panel ${sidebarVisible ? 'open' : ''}`}
                 style={{
@@ -142,6 +206,7 @@ const MainLayoutSuper = () => {
                             </>
                         )}
                     />
+                    <NavLayoutToggle layout={navLayout} onChange={handleNavLayoutChange} />
                 </div>
 
                 <nav className="sidebar-nav" style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem', flex: 1, overflowY: 'auto' }}>
@@ -187,6 +252,7 @@ const MainLayoutSuper = () => {
                     </Button>
                 </div>
             </aside>
+            )}
 
             {!isDesktop && sidebarOpen && (
                 <div
@@ -200,7 +266,7 @@ const MainLayoutSuper = () => {
                 />
             )}
 
-            {!isDesktop && (
+            {!navbarMode && !isDesktop && (
                 <header className="super-mobile-topbar">
                     <button
                         type="button"
@@ -217,7 +283,7 @@ const MainLayoutSuper = () => {
             <div
                 className="main-content"
                 style={{
-                    paddingLeft: isDesktop ? '220px' : '0',
+                    paddingLeft: !navbarMode && isDesktop ? '220px' : '0',
                     transition: 'padding 0.3s ease',
                     minHeight: '100vh',
                     overflowX: 'hidden',

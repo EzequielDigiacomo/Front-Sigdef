@@ -1,69 +1,70 @@
 import { NavLink } from 'react-router-dom';
-import {
-    LayoutDashboard, Users, Trophy, UserCheck, Award, Shield, Mail,
-    ChevronLeft, ChevronRight, ClipboardList, ArrowRightLeft, ShieldCheck, DollarSign,
-} from 'lucide-react';
+import { LogOut } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import useUnreadMessages from '../../hooks/useUnreadMessages';
 import usePendingTraspasos from '../../hooks/usePendingTraspasos';
+import BrandLogos from './BrandLogos';
+import NavLayoutToggle from './NavLayoutToggle';
+import ThemeToggle from '../common/ThemeToggle';
+import { CLUB_NAV_ITEMS } from '../../config/clubNavItems';
 import './Sidebar.css';
 
-const SidebarClub = ({ isOpen, closeMobile, isCollapsed, toggleSidebar }) => {
+const SidebarClub = ({ isOpen, closeMobile, navLayout, onNavLayoutChange, showDesktopChrome = false }) => {
+    const { logout } = useAuth();
     const { hasUnread, unreadCount } = useUnreadMessages(true);
     const { hasPending, pendingCount } = usePendingTraspasos(true);
 
-    const navItems = [
-        { icon: LayoutDashboard, label: 'Dashboard', path: '/club' },
-        { icon: Users, label: 'Mis Atletas', path: '/club/atletas' },
-        { icon: ShieldCheck, label: 'Padrón', path: '/club/padron' },
-        { icon: ArrowRightLeft, label: 'Traspasos', path: '/club/traspasos', showBadge: true, badgeCount: pendingCount, hasBadge: hasPending },
-        { icon: UserCheck, label: 'Mis Tutores', path: '/club/tutores' },
-        { icon: Award, label: 'Mis Entrenadores', path: '/club/entrenadores' },
-        { icon: Shield, label: 'Mis Delegados', path: '/club/delegados' },
-        { icon: ClipboardList, label: 'Mis Inscripciones', path: '/club/registro-inscripciones' },
-        { icon: DollarSign, label: 'Pagos', path: '/club/pagos' },
-        { icon: Mail, label: 'Mensajes', path: '/club/mensajes', showBadge: true },
-    ];
+    const badgeCount = (item) => (item.badgeKind === 'traspasos' ? pendingCount : unreadCount);
+    const badgeVisible = (item) => {
+        if (!item.showBadge) return false;
+        if (item.badgeKind === 'traspasos') return hasPending && pendingCount > 0;
+        return hasUnread && unreadCount > 0;
+    };
 
     return (
         <>
-            <aside className={`sidebar glass-panel ${isOpen ? 'open' : ''} ${isCollapsed ? 'collapsed' : ''}`}>
+            <aside className={`sidebar glass-panel ${isOpen ? 'open' : ''}`}>
                 <div className="sidebar-header">
-                    <div className="logo-placeholder">
-                        <Trophy size={32} color="var(--primary)" />
-                    </div>
-                    <span className="sidebar-title">Panel Club</span>
-                    <button
-                        className="collapse-toggle"
-                        onClick={toggleSidebar}
-                        title={isCollapsed ? 'Expandir sidebar' : 'Colapsar sidebar'}
-                    >
-                        {isCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-                    </button>
+                    <BrandLogos sigdef={<span className="sidebar-title text-gradient">SIGDEF</span>} />
+                    {showDesktopChrome && onNavLayoutChange && (
+                        <div className="sidebar-header-actions">
+                            <NavLayoutToggle layout={navLayout} onChange={onNavLayoutChange} />
+                            <ThemeToggle />
+                        </div>
+                    )}
                 </div>
 
                 <nav className="sidebar-nav">
-                    {navItems.map((item) => (
+                    {CLUB_NAV_ITEMS.map((item) => (
                         <NavLink
                             key={item.path}
                             to={item.path}
                             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
                             onClick={closeMobile}
-                            title={isCollapsed ? item.label : ''}
-                            end={item.path === '/club'}
+                            end={item.exact}
                             style={{ position: 'relative', zIndex: 102 }}
                         >
                             <span className="nav-item-icon-wrap">
                                 <item.icon size={20} />
                             </span>
                             <span className="nav-label">{item.label}</span>
-                            {item.showBadge && (item.hasBadge ?? hasUnread) && (
-                                <span className="nav-unread-count" aria-label={`${item.badgeCount ?? unreadCount} pendientes`}>
-                                    {(item.badgeCount ?? unreadCount) > 99 ? '99+' : (item.badgeCount ?? unreadCount)}
+                            {badgeVisible(item) && (
+                                <span className="nav-unread-count" aria-label={`${badgeCount(item)} pendientes`}>
+                                    {badgeCount(item) > 99 ? '99+' : badgeCount(item)}
                                 </span>
                             )}
                         </NavLink>
                     ))}
                 </nav>
+
+                {showDesktopChrome && (
+                    <div className="sidebar-footer">
+                        <button type="button" className="sidebar-logout" onClick={logout}>
+                            <LogOut size={18} />
+                            Cerrar sesión
+                        </button>
+                    </div>
+                )}
             </aside>
             {isOpen && <div className="sidebar-overlay" onClick={closeMobile}></div>}
         </>
